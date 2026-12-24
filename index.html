@@ -133,8 +133,13 @@ select{
 }
 .toggle input{accent-color:var(--brass);margin:0}
 .neck-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -14px;padding:0 14px}
-.neck-scroll svg{display:block}
-.neckscales{display:flex;flex-wrap:wrap;gap:5px}
+.neck-scroll svg{display:block;width:100%;min-width:784px;max-width:1150px;height:auto;touch-action:manipulation;cursor:pointer}
+.neckctl{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.neckctl select{width:auto;min-width:0;flex:0 1 auto;font-size:13px;padding:4px 5px;border-radius:8px;background:var(--panel)}
+.neckctl .pill{white-space:nowrap}
+.neckhit{fill:none;stroke:var(--aim);stroke-width:2.6;pointer-events:none;animation:hit .9s ease-out forwards}
+@keyframes hit{from{stroke-width:7}30%{stroke-width:2.6;opacity:1}to{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.neckhit{animation:none}}
 /* Halsen som följer uppspelningen (byggbrickan + Följder) */
 .followneck[hidden]{display:none}
 .followneck .fhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;margin-bottom:4px}
@@ -244,7 +249,7 @@ select{
   font-size:11px;letter-spacing:.05em;text-transform:uppercase;
   color:var(--ink-soft);margin:14px 0 -2px;
 }
-.chordbar .degree:first-child{margin-top:0}
+.deggroup:first-child .degree{margin-top:0}
 .progchord .rm{
   position:absolute;top:-6px;right:2px;
   width:18px;height:18px;border-radius:999px;
@@ -354,6 +359,30 @@ select{
 .mapcell.flip .mn{animation:flip .28s ease-out}
 @keyframes flip{from{opacity:0;transform:translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){.mapcell.flip .mn{animation:none}.mapcell{transition:none}}
+/* ---------- Dator: använd bredden ---------- */
+.deggroup{display:contents}
+.libitem{min-width:0}
+@media (min-width:700px){
+  .sheet{margin:auto;border-radius:14px}
+}
+@media (min-width:1000px){
+  .wrap{max-width:1240px;padding:24px 28px 64px}
+  .topbar{display:flex;gap:14px;align-items:center;margin:0 -28px 16px;padding:10px 28px}
+  .topbar .tabs{flex:1 1 60%}
+  .topbar .keybar{flex:1 1 40%;margin-top:0}
+  #chords{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:18px;align-items:start}
+  .deggroup{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+  #chords .deggroup .degree{margin:0}
+  .greppcols{display:grid;grid-template-columns:320px minmax(0,1fr);gap:20px;align-items:start}
+  .greppmain .sec-head:first-child{margin-top:0}
+  #tab-bygg:not([hidden]){display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 20px;align-items:start}
+  #tab-bygg > .panel{grid-row:1 / span 2}
+  #tab-bygg > .tray{grid-column:1 / -1;margin-left:0;margin-right:0}
+  #library{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 20px;align-items:start}
+  #library > .wide{grid-column:1 / -1}
+  #followDock{margin-left:0;margin-right:0}
+  .followneck svg{max-width:940px}
+}
 </style>
 </head>
 <body>
@@ -399,10 +428,12 @@ select{
     <div class="degrow" id="greppDegrees" aria-label="Skalsteg"></div>
     <div class="varrow" id="greppVariants" aria-label="Ackordtyp"></div>
     <div class="neck-scroll" style="margin-top:12px"><svg id="neck" role="img" aria-label="Halsdiagram med ackordets toner"></svg></div>
-    <div class="neckscales" style="margin-top:8px" role="group" aria-label="Skaltoner på halsen"></div>
+    <div class="neckctl" data-scaleplay="1" style="margin-top:8px" role="group" aria-label="Vad halsen visar"></div>
     <p class="hint" id="neckHint"></p>
   </div>
 
+  <div class="greppcols">
+  <div class="greppside">
   <details class="filters">
     <summary>Hur funkar greppen?</summary>
     <p style="margin:10px 0 0;font-size:13px;color:var(--ink-soft)">Varje sträng ligger öppen eller greppas på ett band vars ton hör till ackordet — max fyra fingrar, max fem bands spännvidd. Grepp med grundtonen i basen visas först, grupperade efter läge på halsen; omvändningar (annan ackordton i basen) ligger hopfällda längst ner. Tryck på ett grepp för att höra det.</p>
@@ -430,9 +461,13 @@ select{
     </div>
   </details>
 
+  </div>
+  <div class="greppmain">
   <div class="sec-head"><h2 id="voicingTitle">Grepp</h2><span id="voicingCount"></span></div>
   <div id="voicings"></div>
   <div id="noRes"></div>
+  </div>
+  </div>
 </div>
 
 <div id="tab-bygg" class="tabpanel" role="tabpanel" aria-labelledby="tabbtn-bygg" hidden>
@@ -450,7 +485,7 @@ select{
 
   <div class="tray" id="tray" aria-label="Din ackordföljd">
     <div class="followneck" hidden>
-      <div class="fhead"><div class="fnow"></div><div class="neckscales" role="group" aria-label="Skaltoner på halsen"></div></div>
+      <div class="fhead"><div class="fnow"></div><div class="neckctl" role="group" aria-label="Vad halsen visar"></div></div>
       <div class="neck-scroll"><svg role="img"></svg></div>
     </div>
     <div class="traychips" id="trayChips" data-play="builder"></div>
@@ -482,7 +517,7 @@ select{
   <div id="library"></div>
   <div class="tray" id="followDock" aria-label="Hals som följer uppspelningen" hidden>
     <div class="followneck" hidden>
-      <div class="fhead"><div class="fnow"></div><div class="neckscales" role="group" aria-label="Skaltoner på halsen"></div></div>
+      <div class="fhead"><div class="fnow"></div><div class="neckctl" role="group" aria-label="Vad halsen visar"></div></div>
       <div class="neck-scroll"><svg role="img"></svg></div>
     </div>
   </div>
@@ -648,6 +683,8 @@ const state={
   beatsPerChord:2,
   loop:false,
   neckScale:"hela",      // skaltoner på halsen: nyckel i NECK_SCALES
+  neckPos:0,             // läge på halsen: 0 = hela halsen, 1–5 = boxarna (neckBox)
+  neckIv:false,          // visa intervall från ackordets grundton i stället för tonnamn
   followNeck:true,       // visa halsen som följer uppspelningen
   invOpen:false,         // omvändningarna utfällda
   showScale:true
@@ -1022,22 +1059,70 @@ function aimPcs(ch){
   return [third,seventh].filter(i=>i!=null).map(i=>(ch.root+i)%12);
 }
 const neckPcs=key=>(NECK_SCALES[state.neckScale].iv||MODES[key.mode]).map(i=>(key.root+i)%12);
+// Intervallnamn från ackordets grundton. Färgtoner heter som i ackordet (9, 13, ♯5), övriga som skaltoner.
+const IV_NAMES=["1","♭2","2","♭3","3","4","♭5","5","♭6","6","♭7","7"];
+function ivName(ch,pc){
+  const i=mod12(pc-ch.root), has=ch.iv.includes(i);
+  if(has && i===2 && /9/.test(ch.sfx)) return "9";
+  if(has && i===9) return ch.sfx==="°7"?"♭♭7":ch.sfx==="13"?"13":"6";
+  if(has && i===8) return "♯5";
+  if(i===6 && !has && ch.iv.includes(4)) return "♯4";
+  return IV_NAMES[i];
+}
+/* Lägen ("boxar"): de fem fönstren på fem band som mollpentatoniken delar halsen i. Ett fönster på fem band innehåller
+   alla toner, så samma lägen duger för hela skalan och för ackordtoner utanför pentatoniken. I dur räknas de från
+   parallellmollens grundton – samma toner, samma former. Utgår från A-strängen, som är orörd i drop D. */
+const BOX_OFF=[-1,2,4,7,9];
+function neckBox(key,tuning,pos=state.neckPos){
+  if(!pos || !key) return null;
+  const major=state.neckScale==="dur" || (state.neckScale==="hela" && MODES[key.mode].includes(4));
+  const from=mod12(key.root+(major?9:0)-tuning[1]-7+BOX_OFF[pos-1]);
+  return [from,from+4];
+}
+const NECK={NF:22,left:26,right:10,fw:34,top:16,sh:17};
+const neckX=f=>f===0?NECK.left-0.5:NECK.left+(f-0.5)*NECK.fw, neckY=s=>NECK.top+(5-s)*NECK.sh;
+// Tryck på halsen: närmaste sträng/band spelas, även toner utanför skalan – så hör man skillnaden
+function neckTap(svg,ev){
+  const r=svg.getBoundingClientRect(), k=svg.viewBox.baseVal.width/r.width;
+  const x=(ev.clientX-r.left)*k, y=(ev.clientY-r.top)*k;
+  const s=Math.min(5,Math.max(0,5-Math.round((y-NECK.top)/NECK.sh)));
+  const f=x<NECK.left+4?0:Math.min(NECK.NF,Math.ceil((x-NECK.left)/NECK.fw));
+  const tuning=TUNINGS[svg.dataset.tuning]||TUNINGS[state.tuning];
+  playNotes([tuning[s]+f]);
+  neckHit(svg,s,f);
+}
+function neckHit(svg,s,f){
+  svg.querySelectorAll(".neckhit").forEach(c=>c.remove());
+  const c=document.createElementNS("http://www.w3.org/2000/svg","circle");
+  c.setAttribute("class","neckhit"); c.setAttribute("cx",neckX(f)); c.setAttribute("cy",neckY(s)); c.setAttribute("r",9);
+  svg.appendChild(c);
+}
+function scrollNeckTo(svg,box){
+  if(!box) return;
+  const sc=svg.parentElement, k=svg.getBoundingClientRect().width/svg.viewBox.baseVal.width;
+  if(k) sc.scrollLeft=Math.max(0,(neckX(box[0])+2*NECK.fw)*k-sc.clientWidth/2);
+}
 // Ritar halsen i `svg`. key = {root,mode} för skaltonerna; null (äldre sparade följder) ger bara ackordtonerna.
 // `aim` = nästa ackord vars måltoner ringas in, eller null.
 function neckInto(svg,ch,key,tuningName,aim){
   const aims=aim?aimPcs(aim):[];
-  const NF=15, left=26, right=10, fw=34, top=16, sh=17, H=top+5*sh+26, W=left+NF*fw+right;
+  const {NF,left,right,fw,top,sh}=NECK, H=top+5*sh+26, W=left+NF*fw+right;
   const tuning=TUNINGS[tuningName]||TUNINGS[state.tuning];
   const pcs=ch?ch.iv.map(i=>(ch.root+i)%12):[];
-  const sc=new Set(key?neckPcs(key):[]), penta=state.neckScale!=="hela";
+  const sc=new Set(key?neckPcs(key):[]), penta=state.neckScale!=="hela" || state.neckPos>0;
+  const box=neckBox(key,tuning);
+  const lbl=(pc,c)=>state.neckIv && c ? ivName(c,pc) : c===ch && c && pcs.includes(pc) ? chordPcName(c,pc) : c && c!==ch ? chordPcName(c,pc) : nk(pc,key||state);
   let g="";
   g+=`<rect x="${left}" y="${top-1}" width="${NF*fw}" height="${5*sh+2}" fill="var(--panel)"/>`;
+  if(box){
+    const x0=box[0]===0?left-9:left+(box[0]-1)*fw;
+    g+=`<rect x="${x0}" y="${top-10}" width="${left+box[1]*fw-x0}" height="${5*sh+20}" rx="8" fill="var(--brass-soft)" opacity=".75"/>`;
+  }
   for(let i=0;i<=NF;i++){
     const x=left+i*fw;
     g+=`<line x1="${x}" y1="${top}" x2="${x}" y2="${top+5*sh}" stroke="${i===0?'var(--ink)':'var(--line-strong)'}" stroke-width="${i===0?3:1}"/>`;
   }
-  [3,5,7,9,12,15].forEach(n=>{
-    if(n>NF) return;
+  [3,5,7,9,12,15,17,19,21].forEach(n=>{
     const x=left+(n-0.5)*fw;
     g+=`<text x="${x}" y="${top+5*sh+15}" text-anchor="middle" font-size="9.5" fill="var(--ink-soft)" font-family="Instrument Sans,sans-serif">${n}</text>`;
   });
@@ -1049,11 +1134,15 @@ function neckInto(svg,ch,key,tuningName,aim){
       const pc=(tuning[s]+f)%12;
       const inCh=pcs.includes(pc), inSc=sc.has(pc), isAim=aims.includes(pc);
       if(!inCh && !inSc && !isAim) continue;
-      const x=f===0?left-0.5:left+(f-0.5)*fw;
+      const x=neckX(f);
+      if(box && (f<box[0] || f>box[1])){   // utanför läget: bara en svag prick
+        g+=`<circle cx="${x}" cy="${y}" r="${inCh?3:2}" fill="${inCh&&pc===ch.root?'var(--brass)':'var(--nickel)'}" opacity=".45"/>`;
+        continue;
+      }
       if(isAim){
         g+=`<circle class="aim" cx="${x}" cy="${y}" r="8" fill="var(--panel)" stroke="var(--aim)" stroke-width="2"/>`;
         if(!inCh){   // ackordtoner behåller sin fyllda punkt inuti ringen
-          g+=`<text x="${x}" y="${y+2.8}" text-anchor="middle" font-size="8" font-weight="600" fill="var(--aim)" font-family="Instrument Sans,sans-serif">${chordPcName(aim,pc)}</text>`;
+          g+=`<text x="${x}" y="${y+2.8}" text-anchor="middle" font-size="8" font-weight="600" fill="var(--aim)" font-family="Instrument Sans,sans-serif">${lbl(pc,aim)}</text>`;
           continue;
         }
       }
@@ -1061,45 +1150,71 @@ function neckInto(svg,ch,key,tuningName,aim){
         const isRoot=ch&&pc===ch.root;
         const open=f===0;
         g+=`<circle cx="${x}" cy="${y}" r="6.4" fill="${isRoot?'var(--brass)':'var(--ink)'}" ${open?'stroke="var(--brass)" stroke-width="1.6"':''}/>`;
-        g+=`<text x="${x}" y="${y+3}" text-anchor="middle" font-size="7.5" fill="var(--paper)" font-family="Instrument Sans,sans-serif">${chordPcName(ch,pc)}</text>`;
+        g+=`<text x="${x}" y="${y+3}" text-anchor="middle" font-size="${state.neckIv?8:7.5}" fill="var(--paper)" font-family="Instrument Sans,sans-serif">${lbl(pc,ch)}</text>`;
       }else if(penta){
         // få toner, så de ryms med namn: ihåliga ringar = pentatonik/blues utanför ackordet
         g+=`<circle cx="${x}" cy="${y}" r="6.2" fill="var(--panel)" stroke="var(--nickel)" stroke-width="1.2"/>`;
-        g+=`<text x="${x}" y="${y+2.8}" text-anchor="middle" font-size="7.5" fill="var(--ink)" font-family="Instrument Sans,sans-serif">${nk(pc,key)}</text>`;
+        g+=`<text x="${x}" y="${y+2.8}" text-anchor="middle" font-size="7.5" fill="var(--ink)" font-family="Instrument Sans,sans-serif">${lbl(pc,ch)}</text>`;
       }else{
         g+=`<circle cx="${x}" cy="${y}" r="2" fill="var(--line-strong)"/>`;
       }
     }
   }
   svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
-  svg.setAttribute("width",W);
-  svg.setAttribute("height",H);
+  svg.dataset.tuning=tuningName;
   svg.innerHTML=g;
 }
 function drawNeck(){
-  const ch=state.chord;
-  neckInto(document.getElementById("neck"),ch,state,state.tuning);
-  const penta=NECK_SCALES[state.neckScale].iv;
-  document.getElementById("neckHint").textContent=
-    (ch?`${ch.name}: ${ch.iv.map(i=>chordPcName(ch,(ch.root+i)%12)).join(" · ")}. Fyllda punkter är ackordstoner, ringade ligger på öppen sträng, brons är grundtonen.`
-      :penta?"":"Små punkter visar skalans toner.")+
-    (penta?` Ihåliga ringar är ${spell(state.root,keyLetter(state.root,state.mode))}-${NECK_SCALES[state.neckScale].full}: ${neckPcs(state).map(pc=>nk(pc)).join(" · ")}.`:"");
+  const ch=state.chord, n=NECK_SCALES[state.neckScale], box=neckBox(state,TUNINGS[state.tuning]);
+  neckInto(el("neck"),ch,state,state.tuning);
+  const root=spell(state.root,keyLetter(state.root,state.mode));
+  const parts=[];
+  if(ch) parts.push(`${ch.name}: ${ch.iv.map(i=>{ const pc=(ch.root+i)%12; return chordPcName(ch,pc)+(state.neckIv?" ("+ivName(ch,pc)+")":""); }).join(" · ")}. Fyllda punkter är ackordstoner, brons är grundtonen.`);
+  if(n.iv) parts.push(`Ihåliga ringar är ${root}-${n.full}: ${neckPcs(state).map(pc=>nk(pc)).join(" · ")}.`);
+  if(state.neckIv && ch) parts.push(`Siffrorna är intervall från ${ch.rootName}.`);
+  if(box) parts.push(`Läge ${state.neckPos}: band ${box[0]}–${box[1]}.`);
+  parts.push("Tryck på halsen för att höra tonen.");
+  el("neckHint").textContent=parts.join(" ");
 }
-function renderNeckScales(){
-  document.querySelectorAll(".neckscales").forEach(box=>{
-    box.innerHTML="";
-    Object.entries(NECK_SCALES).forEach(([k,n])=>{
-      const b=document.createElement("button");
-      b.className="pill small"; b.textContent=n.lbl; if(n.full) b.title=n.full[0].toUpperCase()+n.full.slice(1)+" från tonartens grundton";
-      b.setAttribute("aria-pressed",state.neckScale===k);
-      b.onclick=()=>{
-        state.neckScale=k;
-        document.querySelectorAll(".neckscales").forEach(o=>[...o.children].forEach((c,j)=>c.setAttribute("aria-pressed",Object.keys(NECK_SCALES)[j]===k)));
-        drawNeck(); renderFollow();
-      };
-      box.appendChild(b);
-    });
+// Reglagen ovanför/under varje hals: tonurval, läge och tonnamn/intervall. Samma val på alla ställen.
+function renderNeckCtl(){
+  const tuning=TUNINGS[state.tuning];
+  document.querySelectorAll(".neckctl").forEach(box=>{
+    box.innerHTML=`<select aria-label="Tonurval på halsen">${Object.entries(NECK_SCALES).map(([k,n])=>`<option value="${k}">${n.lbl}</option>`).join("")}</select>`+
+      `<select aria-label="Läge på halsen"><option value="0">Hela halsen</option>${[1,2,3,4,5].map(p=>{ const b=neckBox(state,tuning,p); return `<option value="${p}">Läge ${p} · ${b[0]}–${b[1]}</option>`; }).join("")}</select>`+
+      `<button class="pill small" aria-pressed="${state.neckIv}" title="Visa intervall (1 ♭3 5) i stället för tonnamn">1 ♭3 5</button>`+
+      (box.dataset.scaleplay?`<button class="pill small" data-playbtn="skala" data-lbl="▶ Spela läget" title="Spela skalan upp och ner i valt läge">▶ Spela läget</button>`:"");
+    const [sc,pos]=box.querySelectorAll("select"), [iv,play]=box.querySelectorAll("button");
+    sc.value=state.neckScale; pos.value=state.neckPos;
+    const upd=()=>{ renderNeckCtl(); drawNeck(); renderFollow(); };
+    sc.onchange=()=>{ state.neckScale=sc.value; upd(); scrollNecks(); };
+    pos.onchange=()=>{ state.neckPos=+pos.value; upd(); scrollNecks(); };
+    iv.onclick=()=>{ state.neckIv=!state.neckIv; upd(); };
+    if(play) play.onclick=playScale;
   });
+  updatePlayButtons();
+}
+function scrollNecks(){
+  scrollNeckTo(el("neck"),neckBox(state,TUNINGS[state.tuning]));
+  if(follow) document.querySelectorAll(".followneck svg").forEach(s=>scrollNeckTo(s,neckBox(follow.key,TUNINGS[follow.tuning]||TUNINGS[state.tuning])));
+}
+// Läget som en melodi: från lägsta grundtonen upp, ner till botten och hem igen, i åttondelar
+function scaleRun(){
+  const tuning=TUNINGS[state.tuning], box=neckBox(state,tuning,state.neckPos||1), pcs=neckPcs(state);
+  const up=[];
+  for(let s=0;s<6;s++) for(let f=box[0];f<=box[1];f++){
+    const m=tuning[s]+f;
+    if(pcs.includes(m%12) && (!up.length || m>up[up.length-1].m)) up.push({s,f,m});
+  }
+  const r=Math.max(0,up.findIndex(n=>n.m%12===state.root));
+  return [...up.slice(r),...up.slice(0,-1).reverse(),...up.slice(1,r+1)];
+}
+function playScale(){
+  const run=scaleRun(), svg=el("neck");
+  scrollNeckTo(svg,neckBox(state,TUNINGS[state.tuning],state.neckPos||1));
+  startPlayer("skala",n=>n>0?null:{beat:60/state.bpm,len:run.length/2+1,ev:run.map((x,i)=>({t:i/2,
+    snd:(w,b)=>pluck(x.m,w,i===run.length-1?0.26:0.2,{dur:i===run.length-1?1.6:b*0.55}),
+    ui:()=>neckHit(svg,x.s,x.f)}))});
 }
 
 /* ---------- Halsen som följer uppspelningen ----------
@@ -1114,7 +1229,7 @@ function renderFollow(){
   el("followDock").hidden=!show;
   document.querySelectorAll(".followneck").forEach(box=>{
     box.hidden=!show;
-    if(!show) return;
+    if(!show || box.closest(".tabpanel").hidden) return;
     const n=follow.items.length;
     const next=n>1 && (follow.i+1<n || state.loop) ? follow.items[(follow.i+1)%n] : null;
     // samma ackord igen (12-takters blues o.d.) är inget byte att sikta mot
@@ -1123,13 +1238,18 @@ function renderFollow(){
     const svg=box.querySelector("svg");
     neckInto(svg,it.chord,follow.key,follow.tuning,follow.aim?aim:null);
     svg.setAttribute("aria-label","Halsdiagram: "+it.label);
+    // scrolla till läget när det är nytt för den här halsen, men stör inte om man själv har scrollat
+    const nb=neckBox(follow.key,TUNINGS[follow.tuning]||TUNINGS[state.tuning]);
+    if(nb && svg.dataset.box!==String(nb)) scrollNeckTo(svg,nb);
+    svg.dataset.box=String(nb);
   });
 }
 
 /* ---------- Ljud ---------- */
 let ac=null;
 function ctx(){ if(!ac) ac=new (window.AudioContext||window.webkitAudioContext)(); return ac; }
-function pluck(midi,when,vol){
+// opts: dur (s, dämpas sedan), bend (halvtoner upp till tonen), slide (halvtoner från föregående ton), vib (vibrato)
+function pluck(midi,when,vol,opts={}){
   const c=ctx(), sr=c.sampleRate, f=440*Math.pow(2,(midi-69)/12);
   const N=Math.max(2,Math.round(sr/f)), len=Math.floor(sr*2.4);
   const buf=c.createBuffer(1,len,sr), d=buf.getChannelData(0);
@@ -1144,13 +1264,28 @@ function pluck(midi,when,vol){
     prev=cu; p=(p+1)%N;
   }
   const src=c.createBufferSource(); src.buffer=buf;
+  // slingan är ett helt antal sampel + ett halvt i filtret – rätta upp tonhöjden, annars blir höga band upp till 15 cent falska
+  const rate=f*(N+0.5)/sr, pr=src.playbackRate, up=x=>rate*Math.pow(2,x/12);
+  pr.setValueAtTime(rate,when);
+  if(opts.bend){ pr.setValueAtTime(up(-opts.bend),when); pr.setValueAtTime(up(-opts.bend),when+0.06); pr.linearRampToValueAtTime(rate,when+0.24); }
+  if(opts.slide){ pr.setValueAtTime(up(opts.slide),when); pr.linearRampToValueAtTime(rate,when+0.09); }
+  if(opts.vib) for(let i=0;i<14;i++) pr.linearRampToValueAtTime(i===13?rate:up(i%2?0:0.28),when+0.35+i*0.085);
   const lp=c.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=3800;
-  const g=c.createGain();
+  const g=c.createGain(), dur=Math.min(opts.dur??2.3,2.3);
   g.gain.setValueAtTime(0,when);
   g.gain.linearRampToValueAtTime(vol,when+0.006);
-  g.gain.exponentialRampToValueAtTime(0.0001,when+2.3);
-  src.connect(lp).connect(g).connect(c.destination);
-  src.start(when); src.stop(when+2.4);
+  if(dur<2.3){
+    g.gain.setTargetAtTime(vol*0.45,when+0.01,0.5);
+    g.gain.setTargetAtTime(0,when+dur,0.025);
+  }else g.gain.exponentialRampToValueAtTime(0.0001,when+2.3);
+  src.connect(lp).connect(g).connect(out());
+  src.start(when); src.stop(when+Math.min(2.4,dur+0.2));
+}
+// Gemensam utgång med kompressor, så att komp + bas + solo tillsammans inte klipper
+let outNode=null;
+function out(){
+  if(!outNode){ outNode=ctx().createDynamicsCompressor(); outNode.threshold.value=-14; outNode.ratio.value=4; outNode.connect(ctx().destination); }
+  return outNode;
 }
 function strum(notes,at,spread,vol){
   const c=ctx(), t0=at??c.currentTime+0.02;
@@ -1175,7 +1310,7 @@ function markStep(owner,i){
 function updatePlayButtons(){
   document.querySelectorAll("[data-playbtn]").forEach(b=>{
     const on=player.owner===b.dataset.playbtn;
-    b.textContent=on?(b.dataset.compact?"■":"■ Stopp"):(b.dataset.compact?"▶":"▶ Spela");
+    b.textContent=on?(b.dataset.compact?"■":"■ Stopp"):(b.dataset.lbl||(b.dataset.compact?"▶":"▶ Spela"));
     b.setAttribute("aria-pressed",on);
   });
 }
@@ -1188,41 +1323,61 @@ function stopPlayback(){
   if(follow&&follow.aim) setFollow({...follow,aim:false});
   updatePlayButtons();
 }
-// `info` = {items:[{chord,label}], key, tuning} låter halsen följa med (se follow)
-async function togglePlayback(owner,voicings,info){
+/* Spelaren: cycleFn(n) ger varv n som {beat (s), len (slag), ev:[{t (slag), snd(när, beat)?, ui()?}]}, eller null för att sluta.
+   Ljudet schemaläggs 0,25 s i förväg i Web Audio, ui() körs i takt med ljudet. Tempo- och komp-ändringar slår igenom nästa varv. */
+async function startPlayer(owner,cycleFn){
   if(player.owner===owner){ stopPlayback(); return; }
   stopPlayback();
-  if(!voicings.some(v=>v)) return;
   // markera som spelande *före* await, så ett andra tryck under väntan på resume() stoppar i stället för att starta en till
   const gen=player.gen;
   player.owner=owner;
   updatePlayButtons();
   const a=ctx(); if(a.state==="suspended") await a.resume();
   if(gen!==player.gen) return;   // stoppad eller ersatt medan ljudet väcktes
-  const beat=60/state.bpm, per=state.beatsPerChord;
-  let next=a.currentTime+0.08, i=0;
+  const later=(when,fn)=>{
+    player.ui.push(setTimeout(()=>{ if(gen===player.gen) fn(); },Math.max(0,(when-a.currentTime)*1000)));
+    if(player.ui.length>128) player.ui=player.ui.slice(-64);   // gamla, redan körda timers
+  };
+  let base=a.currentTime+0.08, n=0, k=0;
+  const load=()=>{ const c=cycleFn(n); if(c) c.ev.sort((x,y)=>x.t-y.t); return c; };
+  let cyc=load();
+  if(!cyc){ stopPlayback(); return; }
   const tick=()=>{
     if(gen!==player.gen) return;
-    while(next<a.currentTime+0.25){
-      if(i>=voicings.length){
-        if(!state.loop){
-          clearInterval(player.timer); player.timer=null;
-          player.ui.push(setTimeout(()=>{ if(gen===player.gen) stopPlayback(); },Math.max(0,(next-a.currentTime)*1000)));
-          return;
-        }
-        i=0;
+    const now=a.currentTime, ahead=now+0.25;
+    for(;;){
+      while(k<cyc.ev.length){
+        const e=cyc.ev[k], w=base+e.t*cyc.beat;
+        if(w>=ahead) return;
+        if(e.snd && w>now-0.05) e.snd(Math.max(w,now),cyc.beat);   // missade slag (fliken i bakgrunden) hoppas över
+        if(e.ui) later(w,e.ui);
+        k++;
       }
-      const v=voicings[i], at=next, step=i;
-      if(v) for(let b=0;b<per;b++) strum(v.notes,at+b*beat,b===0?0.03:0.018,b===0?0.23:0.11);
-      player.ui.push(setTimeout(()=>{ if(gen!==player.gen) return; markStep(owner,step); if(info) setFollow({...info,i:step}); },Math.max(0,(at-a.currentTime)*1000)));
-      const lead=per>1?beat:beat/2;   // måltonerna syns sista slaget före bytet
-      if(info) player.ui.push(setTimeout(()=>{ if(gen===player.gen && follow) setFollow({...follow,aim:true}); },Math.max(0,(at+per*beat-lead-a.currentTime)*1000)));
-      if(player.ui.length>64) player.ui=player.ui.slice(-32);   // gamla, redan körda timers
-      next+=per*beat; i++;
+      const end=base+cyc.len*cyc.beat;
+      if(end>=ahead) return;
+      n++; k=0;
+      const nx=load();
+      if(!nx){ clearInterval(player.timer); player.timer=null; later(end,stopPlayback); return; }
+      base=end; cyc=nx;
     }
   };
-  tick();
   player.timer=setInterval(tick,60);
+  tick();
+}
+// `info` = {items:[{chord,label}], key, tuning} låter halsen följa med (se follow)
+async function togglePlayback(owner,voicings,info){
+  if(player.owner!==owner && !voicings.some(v=>v)){ stopPlayback(); return; }
+  return startPlayer(owner,n=>{
+    if(n>0 && !state.loop) return null;
+    const per=state.beatsPerChord, ev=[];
+    voicings.forEach((v,i)=>{
+      ev.push({t:i*per, ui:()=>{ markStep(owner,i); if(info) setFollow({...info,i}); }});
+      if(v) for(let b=0;b<per;b++) ev.push({t:i*per+b, snd:w=>strum(v.notes,w,b===0?0.03:0.018,b===0?0.23:0.11)});
+      // måltonerna syns sista slaget före bytet
+      if(info) ev.push({t:(i+1)*per-(per>1?1:0.5), ui:()=>{ if(follow) setFollow({...follow,aim:true}); }});
+    });
+    return {beat:60/state.bpm, len:voicings.length*per, ev};
+  });
 }
 // Tempo-/slinginställningarna finns både i byggbrickan och i Följder – samma state, ritas på båda ställena.
 function renderPlaySettings(){
@@ -1298,7 +1453,7 @@ function setTuning(t){
   stopPlayback(); setFollow(null);
   state.tuning=t; state.progVoicingIdx={};
   state.progBuilder.chords.forEach(e=>{ e.idx=0; });
-  renderRoots(); renderChords(); drawNeck(); renderVoicings(); renderBuilder(); renderLibrary();
+  renderRoots(); renderChords(); renderNeckCtl(); drawNeck(); renderVoicings(); renderBuilder(); renderLibrary();
 }
 // Byt grundton: följden i Bygg transponeras och valt ackord behåller skalsteg+kvalitet (G7 i C → A7 i D),
 // så att Grepp-fliken visar "samma" ackord i nya tonarten i stället för att hoppa till I.
@@ -1348,12 +1503,15 @@ function renderStyleProgs(){
       const bass=bassDeg!=null?(state.root+bassDeg)%12:null;
       return {chord, bass, label:chord.name+(bass!=null?"/"+chordPcName(chord,bass):"")};
     });
+    const item=document.createElement("div");
+    item.className="libitem"+(seq.length>4?" wide":"");
     if(entry.label){
       const h=document.createElement("h3");
       h.className="prog-title"; h.textContent=entry.label;
-      box.appendChild(h);
+      item.appendChild(h);
     }
-    box.appendChild(voicingRow(seq,i=>"style-"+style.key+"-"+seqIdx+"-"+i,renderLibrary));
+    item.appendChild(voicingRow(seq,i=>"style-"+style.key+"-"+seqIdx+"-"+i,renderLibrary));
+    box.appendChild(item);
   });
 }
 let CHORDS=[];
@@ -1362,7 +1520,8 @@ function renderChords(){
   const list=state.family==="alla"?CHORDS:CHORDS.filter(c=>c.fam===state.family);
   // valt ackord får ligga utanför familjefiltret (det kan väljas i Grepp-fliken) – bara okända ackord byts ut
   if(!state.chord || !CHORDS.some(c=>c.name===state.chord.name)){ state.chord=list[0]||CHORDS[0]; state.slashBass=null; }
-  const box=el("chords"); box.innerHTML="";
+  const root=el("chords"); root.innerHTML="";
+  let box=null;   // ett .deggroup per skalsteg (display:contents på mobil, egen kolumn på dator)
   // Med "Alla" visas treklang+septimackord per skalsteg; färgvarianterna (sus, add9, 6 …) fälls ut per steg
   // (state.colorOpen). Ett valt färgackord håller sitt steg utfällt, annars syns inte markeringen.
   const collapse=state.family==="alla";
@@ -1383,6 +1542,9 @@ function renderChords(){
   list.forEach(c=>{
     if(c.deg!==lastDeg){
       if(lastDeg!==null) moreBtn(lastDeg);
+      box=document.createElement("div");
+      box.className="deggroup";
+      root.appendChild(box);
       const lbl=document.createElement("div");
       lbl.className="degree";
       lbl.textContent=c.degRoman;
@@ -1961,7 +2123,7 @@ function renderVoicings(){
   }
 }
 function renderAll(){
-  renderRoots(); renderChords(); renderBuilder(); renderProgStyles(); renderLibrary(); renderPlaySettings(); drawNeck(); renderVoicings(); renderTabs();
+  renderRoots(); renderChords(); renderBuilder(); renderProgStyles(); renderLibrary(); renderPlaySettings(); renderNeckCtl(); drawNeck(); renderVoicings(); renderTabs();
 }
 function renderTabs(){
   document.querySelectorAll(".tab").forEach(b=>{
@@ -1973,6 +2135,7 @@ function renderTabs(){
   el("tab-grepp").hidden = state.tab!=="grepp";
   el("tab-bygg").hidden = state.tab!=="bygg";
   el("tab-foljder").hidden = state.tab!=="foljder";
+  renderFollow();
 }
 
 /* ---------- Minns var man var ----------
@@ -1986,7 +2149,7 @@ function saveState(){
   const data={
     tab:state.tab, root:r, mode:state.mode, tuning:state.tuning, family:state.family,
     onlyOpen:state.onlyOpen, noBarre:state.noBarre, minPos:state.minPos, sort:state.sort, progStyle:state.progStyle,
-    bpm:state.bpm, beatsPerChord:state.beatsPerChord, loop:state.loop, neckScale:state.neckScale, followNeck:state.followNeck,
+    bpm:state.bpm, beatsPerChord:state.beatsPerChord, loop:state.loop, neckScale:state.neckScale, neckPos:state.neckPos, neckIv:state.neckIv, followNeck:state.followNeck,
     chord:state.chord && state.chord.deg!=null ? {deg:state.chord.deg, sfx:state.chord.sfx, bass:state.slashBass==null?null:mod12(state.slashBass-r)} : null,
     builder:state.progBuilder.chords.map(e=>({semis:mod12(e.chord.root-r), sfx:e.chord.sfx, bass:e.bass==null?null:mod12(e.bass-r), idx:e.idx}))
   };
@@ -2010,6 +2173,8 @@ function loadState(){
   if([1,2,4].includes(d.beatsPerChord)) state.beatsPerChord=d.beatsPerChord;
   if(typeof d.loop==="boolean") state.loop=d.loop;
   if(Object.hasOwn(NECK_SCALES,d.neckScale)) state.neckScale=d.neckScale;
+  if(int(d.neckPos,0,5)) state.neckPos=d.neckPos;
+  if(typeof d.neckIv==="boolean") state.neckIv=d.neckIv;
   if(typeof d.followNeck==="boolean") state.followNeck=d.followNeck;
   if(d.progStyle==="vanliga" || d.progStyle==="mina" || STYLE_PROGS.some(x=>x.key===d.progStyle)) state.progStyle=d.progStyle;
   CHORDS=buildChords();
@@ -2093,6 +2258,16 @@ window.addEventListener("pagehide",saveState);
   });
 
   el("themeToggle").onclick=cycleTheme;
+  document.querySelectorAll("#neck,.followneck svg").forEach(s=>s.addEventListener("click",ev=>neckTap(s,ev)));
+  if(matchMedia("(min-width:1000px)").matches) document.querySelector(".morechords").open=true;   // plats finns bredvid kartan
+  // mellanslag spelar/stoppar på dator (utom när fokus står på något som själv använder mellanslag)
+  document.addEventListener("keydown",e=>{
+    if(e.key!==" " || e.target.closest("button,input,select,summary,a,dialog")) return;
+    e.preventDefault();
+    if(player.owner) stopPlayback();
+    else if(state.tab==="bygg" && !el("bPlay").disabled) el("bPlay").click();
+    else if(state.tab==="grepp") playScale();
+  });
 
   el("bPlay").onclick=()=>togglePlayback("builder",state.progBuilder.chords.map(entryVoicing),
     followInfo(state.progBuilder.chords.map(e=>({chord:e.chord,label:entryLabel(e)}))));
@@ -2154,7 +2329,6 @@ window.addEventListener("pagehide",saveState);
   el("saveCancel").onclick=()=>{ el("saveRow").hidden=true; };
 
   renderFamilies();
-  renderNeckScales();
   renderAll();
 })();
 
