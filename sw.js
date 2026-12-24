@@ -1,4 +1,4 @@
-const CACHE_NAME = "ackordkartan-v25";
+const CACHE_NAME = "ackordkartan-v26";
 const APP_SHELL = [
   "./",
   "./index.html",

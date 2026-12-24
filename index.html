@@ -22,6 +22,7 @@
   --line-strong:#B7BDB4;
   --brass:#B0802A;
   --brass-soft:#F0E4C8;
+  --aim:#B23A1E;
   --nickel:#8E968F;
   --shadow:0 1px 0 rgba(22,48,42,.06);
   --radius:10px;
@@ -36,13 +37,14 @@
     --line-strong:#3A4A44;
     --brass:#D9A94A;
     --brass-soft:#3A2F14;
+    --aim:#FF8F6B;
     --nickel:#6E7A73;
     --shadow:none;
   }
 }
 :root[data-theme="dark"]{
   --paper:#111614; --panel:#182220; --ink:#E6EBE6; --ink-soft:#93A199;
-  --line:#26332F; --line-strong:#3A4A44; --brass:#D9A94A; --brass-soft:#3A2F14;
+  --line:#26332F; --line-strong:#3A4A44; --brass:#D9A94A; --brass-soft:#3A2F14; --aim:#FF8F6B;
   --nickel:#6E7A73; --shadow:none;
 }
 *{box-sizing:border-box}
@@ -139,6 +141,7 @@ select{
 /* egen rad på smal skärm, annars hoppar höjden när ackordnamnens längd växlar under uppspelning */
 @media (max-width:640px){.followneck .fnow{flex:1 0 100%}}
 .followneck .fnow{font-family:"Instrument Serif",Georgia,serif;font-size:20px;line-height:1.2;white-space:nowrap}
+.followneck .fnext b{color:var(--aim);font-weight:600}
 .followneck .fnext{font-family:"Instrument Sans",sans-serif;font-size:12.5px;color:var(--ink-soft);margin-left:8px}
 .tray .followneck{border-bottom:1px solid var(--line);margin-bottom:8px;padding-bottom:6px}
 .tray .neck-scroll{margin:0 -8px;padding:0 8px}
@@ -1012,9 +1015,17 @@ function diagram(v,tuningName,chord,withScale){
 }
 
 /* ---------- Grafik: hals ---------- */
+// Måltoner: tersen och septiman säger mest om ackordet. Utan ters (sus, kvintackord) tas sus-tonen, annars grundtonen.
+function aimPcs(ch){
+  const third=ch.iv.find(i=>i===3||i===4) ?? ch.iv.find(i=>i===2||i===5) ?? 0;
+  const seventh=ch.iv.find(i=>i===10||i===11) ?? (ch.sfx==="°7"?9:null);
+  return [third,seventh].filter(i=>i!=null).map(i=>(ch.root+i)%12);
+}
 const neckPcs=key=>(NECK_SCALES[state.neckScale].iv||MODES[key.mode]).map(i=>(key.root+i)%12);
 // Ritar halsen i `svg`. key = {root,mode} för skaltonerna; null (äldre sparade följder) ger bara ackordtonerna.
-function neckInto(svg,ch,key,tuningName){
+// `aim` = nästa ackord vars måltoner ringas in, eller null.
+function neckInto(svg,ch,key,tuningName,aim){
+  const aims=aim?aimPcs(aim):[];
   const NF=15, left=26, right=10, fw=34, top=16, sh=17, H=top+5*sh+26, W=left+NF*fw+right;
   const tuning=TUNINGS[tuningName]||TUNINGS[state.tuning];
   const pcs=ch?ch.iv.map(i=>(ch.root+i)%12):[];
@@ -1036,9 +1047,16 @@ function neckInto(svg,ch,key,tuningName){
     g+=`<text x="${left-8}" y="${y+3.2}" text-anchor="end" font-size="9" fill="var(--ink-soft)" font-family="Instrument Sans,sans-serif">${nn(tuning[s]%12)}</text>`;
     for(let f=0;f<=NF;f++){
       const pc=(tuning[s]+f)%12;
-      const inCh=pcs.includes(pc), inSc=sc.has(pc);
-      if(!inCh && !inSc) continue;
+      const inCh=pcs.includes(pc), inSc=sc.has(pc), isAim=aims.includes(pc);
+      if(!inCh && !inSc && !isAim) continue;
       const x=f===0?left-0.5:left+(f-0.5)*fw;
+      if(isAim){
+        g+=`<circle class="aim" cx="${x}" cy="${y}" r="8" fill="var(--panel)" stroke="var(--aim)" stroke-width="2"/>`;
+        if(!inCh){   // ackordtoner behåller sin fyllda punkt inuti ringen
+          g+=`<text x="${x}" y="${y+2.8}" text-anchor="middle" font-size="8" font-weight="600" fill="var(--aim)" font-family="Instrument Sans,sans-serif">${chordPcName(aim,pc)}</text>`;
+          continue;
+        }
+      }
       if(inCh){
         const isRoot=ch&&pc===ch.root;
         const open=f===0;
@@ -1087,7 +1105,8 @@ function renderNeckScales(){
 /* ---------- Halsen som följer uppspelningen ----------
    follow = {items:[{chord,label}], i, key, tuning}: ackordet som spelas (eller senast spelades). Visas i byggbrickan och
    längst ner i Följder. Ligger kvar efter stopp så att man kan studera ackordet; nollställs när tonart, skala,
-   stämning eller byggarens följd ändras. */
+   stämning eller byggarens följd ändras. follow.aim är sant från sista slaget före bytet (halva slaget vid 1 slag per
+   ackord): då ringas nästa ackords måltoner in. */
 let follow=null;
 function setFollow(f){ follow=f; renderFollow(); }
 function renderFollow(){
@@ -1098,9 +1117,11 @@ function renderFollow(){
     if(!show) return;
     const n=follow.items.length;
     const next=n>1 && (follow.i+1<n || state.loop) ? follow.items[(follow.i+1)%n] : null;
-    box.querySelector(".fnow").innerHTML=it.label+(next?`<span class="fnext">sedan ${next.label}</span>`:"");
+    // samma ackord igen (12-takters blues o.d.) är inget byte att sikta mot
+    const aim=next && next.chord && !(next.chord.root===it.chord.root && next.chord.sfx===it.chord.sfx) ? next.chord : null;
+    box.querySelector(".fnow").innerHTML=it.label+(next?`<span class="fnext">sedan ${next.label}${aim?` · sikta på <b>${aimPcs(aim).map(pc=>chordPcName(aim,pc)).join(" ")}</b>`:""}</span>`:"");
     const svg=box.querySelector("svg");
-    neckInto(svg,it.chord,follow.key,follow.tuning);
+    neckInto(svg,it.chord,follow.key,follow.tuning,follow.aim?aim:null);
     svg.setAttribute("aria-label","Halsdiagram: "+it.label);
   });
 }
@@ -1164,6 +1185,7 @@ function stopPlayback(){
   const owner=player.owner;
   player.timer=null; player.ui=[]; player.owner=null; player.gen++;
   if(owner) markStep(owner,-1);
+  if(follow&&follow.aim) setFollow({...follow,aim:false});
   updatePlayButtons();
 }
 // `info` = {items:[{chord,label}], key, tuning} låter halsen följa med (se follow)
@@ -1193,6 +1215,8 @@ async function togglePlayback(owner,voicings,info){
       const v=voicings[i], at=next, step=i;
       if(v) for(let b=0;b<per;b++) strum(v.notes,at+b*beat,b===0?0.03:0.018,b===0?0.23:0.11);
       player.ui.push(setTimeout(()=>{ if(gen!==player.gen) return; markStep(owner,step); if(info) setFollow({...info,i:step}); },Math.max(0,(at-a.currentTime)*1000)));
+      const lead=per>1?beat:beat/2;   // måltonerna syns sista slaget före bytet
+      if(info) player.ui.push(setTimeout(()=>{ if(gen===player.gen && follow) setFollow({...follow,aim:true}); },Math.max(0,(at+per*beat-lead-a.currentTime)*1000)));
       if(player.ui.length>64) player.ui=player.ui.slice(-32);   // gamla, redan körda timers
       next+=per*beat; i++;
     }
