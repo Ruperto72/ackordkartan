@@ -36,6 +36,13 @@ Allt ligger i [index.html](index.html): en `<style>`-block, markup, och ett enda
 
 Allt UI-tillstånd hålls i det globala `state`-objektet (comp, triSet, pattern, bass, click, countIn, ramp, neckPos, neckIv, tuning, mode, root, chord, slashBass, progStyle, family, onlyOpen, noBarre, minPos, sort, tab, progVoicingIdx, progBuilder, builderUndo, builderShowGrepp, greppMore, invOpen, colorOpen, bpm, beatsPerChord, loop, neckScale, followNeck, showScale). Varje `on*`-hanterare uppdaterar `state` och kallar om nödvändigt `renderChords()`/`drawNeck()`/`renderVoicings()` — det finns ingen reaktivitet, uppdateringarna är manuella och explicita. **Tillståndet överlever omstart**: `saveState()`/`loadState()` (`localStorage`-nyckel `ackordkartan:state`) sparar flik, tonart, skala, stämning, familj, filter, biblioteksval, tempo (`bpm`/`beatsPerChord`/`loop`), halsvalen (`neckScale`/`followNeck`), valt ackord (som `{deg, sfx, bass}` relativt grundtonen) och byggarens följd (som `{semis, sfx, bass, idx}`, samma form som `transposeBuilder`). Sparas 250 ms efter varje klick/ändring (fångande lyssnare på `document`) och alltid vid `visibilitychange`→hidden/`pagehide`. `loadState()` körs först i `init()` och validerar varje fält – okända värden ignoreras tyst. Nytt fält i `state` som ska minnas → lägg till i båda funktionerna. Byte av skala behåller, precis som `setRoot()`, valt ackords skalsteg+typ. `state.slashBass` nollställs varje gång ackord, tonart eller skala byts (annars skulle en tidigare vald bas kunna hänga kvar och tyst filtrera bort alla grepp för ett nytt ackord som saknar den tonen).
 
+### Språk (svenska/engelska)
+
+- `LANG` (överst i skriptet) är `"sv"` om svenska kommer före engelska i webbläsarens språklista, annars `"en"`. `#langToggle` i rubriken väljer för hand (`localStorage`-nyckel `ackordkartan:lang`), sparar tillståndet och laddar om sidan, eftersom tabellerna byggs vid start.
+- **All ny text skrivs på båda språken**: `tr("svenska","english")` i skriptet, och en rad i `HTML_EN` (nyckel = den svenska texten, exakt) för fast HTML, även `aria-label`/`title`/`placeholder`.
+- Nycklar är alltid svenska och översätts aldrig, eftersom de sparas: `MODES`, `TUNINGS`, `NECK_SCALES`, familjer, flikar, `progStyle`. Visa dem via `modeLabel()`, `tuningName()`, `keyName()`.
+- Engelska termer: grepp = shape, läge = position, komp = comping, hemma/på väg/spänning/färg = home/moving/tension/colour, femte steget = the five chord. Kontrollera 360 px på båda språken.
+
 ### Halsen
 
 - **Reglage** (`.neckctl`, ritas av `renderNeckCtl()` på alla ställen samtidigt): tonurval `state.neckScale`, läge `state.neckPos`, tonnamn/intervall `state.neckIv`. I Grepp även "Spela läget" (`playScale()`/`scaleRun()`).
@@ -100,7 +107,7 @@ Ljust/mörkt läge styrs via CSS custom properties och `prefers-color-scheme`, m
 
 ## Skärmdumpar
 
-`screenshots/` (länkade från README) tas i headless Chromium med vyn 480×980 CSS-px och `deviceScaleFactor` 2 (960 px breda PNG), med webbfonterna laddade och `ackordkartan:introSeen` satt så att intro-rutan inte syns. Motiv: `ackord.png` (C-dur, standardvyn), `grepp.png` (Cadd9), `bygg.png` (I vi IV V + "+V/x" + "+Lån", beskuren till brickans nederkant), `tonart.png` (arket öppet över Bygg) och `fraser-dator.png` (Fraser på 1366×850), `foljder-dark.png` (Jazz i C, mörkt läge, under uppspelning strax före bytet så att halsen och måltonerna syns). Ta om dem när UI:t ändras synligt. I en miljö bakom proxy: blockera service workern (`serviceWorkers:'block'`) – annars hämtar den om sidan via proxyn – och servera Google Fonts via en route i stället för att peka webbläsaren mot proxyn.
+`screenshots/` (länkade från README) tas i headless Chromium med vyn 480×980 CSS-px och `deviceScaleFactor` 2 (960 px breda PNG), med svenskt språk (`locale:"sv-SE"`), webbfonterna laddade och `ackordkartan:introSeen` satt så att intro-rutan inte syns. Motiv: `ackord.png` (C-dur, standardvyn), `grepp.png` (Cadd9), `bygg.png` (I vi IV V + "+V/x" + "+Lån", beskuren till brickans nederkant), `tonart.png` (arket öppet över Bygg) och `fraser-dator.png` (Fraser på 1366×850), `foljder-dark.png` (Jazz i C, mörkt läge, under uppspelning strax före bytet så att halsen och måltonerna syns). Ta om dem när UI:t ändras synligt. I en miljö bakom proxy: blockera service workern (`serviceWorkers:'block'`) – annars hämtar den om sidan via proxyn – och servera Google Fonts via en route i stället för att peka webbläsaren mot proxyn.
 
 ## PWA
 
