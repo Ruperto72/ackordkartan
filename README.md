@@ -12,6 +12,8 @@ En app som genererar gitarrgrepp i en vald tonart — med fokus på **öppna kla
 | --- | --- |
 | [![Följder-fliken i mörkt läge: jazzföljder med romerska siffror och bläddringsbara grepp](screenshots/foljder-dark.png)](screenshots/foljder-dark.png) | [![Tonartsarket: grundton, skala och stämning](screenshots/tonart.png)](screenshots/tonart.png) |
 
+[![Fraser på dator: en solofras i tab över en egen följd, med halsen som följer ackorden](screenshots/fraser-dator.png)](screenshots/fraser-dator.png)
+
 ## Så fungerar greppsökningen
 
 1. Varje sträng får kandidatvärdena `mute`, `0` (öppen) eller vilket band 1–15 vars tonklass ingår i ackordet.
@@ -36,9 +38,13 @@ Steg 4 är hela poängen: filtrera på "minst en öppen sträng" + lägsta läge
 - **Byggbrickan**: följden som ackordbrickor, **+V/x** och **+Lån** kryddar den enligt kartans regler, ↶ ångrar, 🎯 *Samla i ett läge* väljer grepp som minimerar handförflyttningen, 💾 sparar; byter du tonart följer följden med
 - **Följder**: fem vanliga följder per tonart och tio stilar (blues, rock, punk, country, jazz, bossa nova, flamenco, spansk musik, klassisk musik, reggae), med romerska siffror, bläddringsbara grepp och *Bygg vidare* till byggbrickan
 - **Uppspelning** med Karplus-Strong-syntes via Web Audio (inget ljudmaterial att ladda): tempo 40–200 bpm, 1/2/4 slag per ackord, slinga, och markering av ackordet som spelas
-- **Hals som följer uppspelningen**: medan en följd spelas i Bygg eller Följder visar halsen det klingande ackordets toner och vilket ackord som kommer sedan – till för att öva solo över ackorden
-- **Måltoner**: sista slaget före ett ackordbyte ringas nästa ackords ters och septima in på halsen
-- **Pentatonik och blues på halsen**: växla mellan hela skalan, moll- och durpentatonik och bluesskalan från tonartens grundton
+- **Hals att öva på**: fem lägen (boxar), hela skalan, pentatonik eller blues, tonnamn eller intervall, och tryck på en ton för att höra den
+- **Hals som följer uppspelningen**: ackordets toner medan följden spelas, och nästa ackords ters och septima inringade strax före bytet
+- **Treklanger** på tre strängar i alla omvändningar; som komp går de kortaste vägen och visar vilka toner som ligger kvar
+- **Komp**: tio mönster (visa, rock, shuffle, reggae, bossa, fingerspel …), bas, klick, inräkning och tempo som ökar per varv
+- **Varför?** Funktion, spänning, stämföring och skalval för varje ackord och byte
+- **Fraser**: övningsfraser i tab i din tonart, och en solofras som skapas över din egen följd
+- **Mobil och dator**: flerkolumnslayout på breda skärmar, mellanslag spelar och stoppar
 - **Minns var du var**: flik, tonart, skala, stämning, filter, valt ackord, byggarens följd och tempo sparas i webbläsaren
 - Följer systemets ljusa/mörka läge (eller välj själv)
 - Installerbar som app på Android/Chrome (PWA) och håller skärmen vaken medan appen är öppen
@@ -67,7 +73,11 @@ All teori, sökning och rendering ligger i `index.html`:
 | `findVoicings()` | sökningen och poängsättningen ovan |
 | `fingering()`, `voicingFromFrets()` | finger 1–4 efter bandordning; bygger ett grepp baklänges från sparade band |
 | `diagram()`, `neckInto()`/`drawNeck()` | SVG-rendering av greppdiagram respektive halsdiagram |
-| `NECK_SCALES`, `renderFollow()` | tonurval på halsen (hela skalan/pentatonik/blues) och halsen som följer uppspelningen |
+| `NECK_SCALES`, `neckBox()`, `renderFollow()` | tonurval och lägen på halsen, och halsen som följer uppspelningen |
+| `triadShapes()`, `leadText()` | treklanger på tre strängar och stämföring |
+| `startPlayer()`, `PATTERNS`, `compEvents()` | spelaren och kompmönstren |
+| `explainChord()`, `explainMove()` | teoritexterna |
+| `PHRASES`, `placeNotes()`, `makeLine()`, `tabSVG()` | fraser: placering på halsen, egen solofras, tab |
 | `keyLetter()`, `spell()`, `chordPcName()` | stavning efter tonart (en bokstav per skalsteg) |
 | `renderRoots()`, `renderKeySheet()`, `setRoot()`/`setMode()`/`setTuning()` | tonartsraden och tonartsarket |
 | `renderGreppChords()`, `renderVoicings()` | Grepp-fliken: ackordval och greppkort grupperade efter läge |
