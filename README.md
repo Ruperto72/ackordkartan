@@ -2,6 +2,8 @@
 
 En app som genererar gitarrgrepp i en vald tonart — med fokus på **öppna klanger högt upp på halsen**, inte bara barrégrepp i första läget. Kärnan (all teori, all greppsökning, hela UI:t) är en enfilsapp i [index.html](index.html) — ingen byggkedja, inga beroenden, praktiskt taget inget ackordbibliotek (bara de klassiska öppna skolboksgreppen), allt körs i webbläsaren.
 
+*In English: a guitar app that finds chord shapes with open strings all over the neck, builds progressions from a chord map, and explains why they work. The interface is in English unless your browser prefers Swedish; switch with the button in the header.*
+
 ## Skärmdumpar
 
 | Ackord | Grepp | Bygg |
@@ -44,6 +46,7 @@ Steg 4 är hela poängen: filtrera på "minst en öppen sträng" + lägsta läge
 - **Komp**: tio mönster (visa, rock, shuffle, reggae, bossa, fingerspel …), bas, klick, inräkning och tempo som ökar per varv
 - **Varför?** Funktion, spänning, stämföring och skalval för varje ackord och byte
 - **Fraser**: övningsfraser i tab i din tonart, och en solofras som skapas över din egen följd
+- **Svenska och engelska**: följer webbläsarens språk och kan bytas i rubriken
 - **Mobil och dator**: flerkolumnslayout på breda skärmar, mellanslag spelar och stoppar
 - **Minns var du var**: flik, tonart, skala, stämning, filter, valt ackord, byggarens följd och tempo sparas i webbläsaren
 - Följer systemets ljusa/mörka läge (eller välj själv)

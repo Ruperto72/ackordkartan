@@ -95,6 +95,7 @@ h1{
 .tuning-sub{font-size:10.5px;color:var(--ink-soft);margin-left:5px}
 .pill[aria-pressed="true"] .tuning-sub{color:var(--nickel)}
 .header-row .pill{flex:0 0 auto;white-space:nowrap}
+#langToggle{margin-left:auto}
 .panel{
   background:var(--panel);
   border:1px solid var(--line);
@@ -423,6 +424,7 @@ select{
 
 <div class="header-row">
   <h1>Ackordkartan</h1>
+  <button class="pill small" id="langToggle"></button>
   <button class="pill small" id="themeToggle" aria-label="Byt tema"></button>
 </div>
 
@@ -598,6 +600,48 @@ select{
 </dialog>
 
 <script>
+/* ---------- Språk ----------
+   Svenska om det är det första av appens språk i webbläsarens språklista, annars engelska. Knappen i rubriken väljer
+   för hand och sparas. All text skrivs som tr("svenska","english") där den används; den fasta HTML-koden är svensk och
+   översätts en gång via HTML_EN. Tabellerna byggs vid start, så språkbyte laddar om sidan (tillståndet sparas först).
+   Nycklar i state/localStorage (MODES, TUNINGS, familjer …) är desamma i båda språken – översätt bara det som visas. */
+const LANG_KEY="ackordkartan:lang";
+const LANG=(()=>{
+  try{ const v=localStorage.getItem(LANG_KEY); if(v==="sv"||v==="en") return v; }catch(err){ /* privat läge – gå på webbläsaren */ }
+  const l=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""]).map(x=>x.slice(0,2).toLowerCase());
+  return l.find(x=>x==="sv"||x==="en")||"en";
+})();
+const tr=(sv,en)=>LANG==="sv"?sv:en;
+const HTML_EN={
+  "Byt tema":"Change theme",
+  "Välj tonart och ackord. Appen söker igenom hela halsen efter grepp som klingar med öppna strängar – inte bara barrégrepp i första läget.":"Pick a key and a chord. The app searches the whole neck for shapes that ring with open strings – not just barre chords in first position.",
+  "Ackord":"Chords","Grepp":"Shapes","Bygg":"Build","Följder":"Library",
+  "Ett halvt steg ned":"Down a half step","Ett halvt steg upp":"Up a half step",
+  "Så hänger tonarten ihop":"How the key fits together","Ackord i tonarten":"Chords in the key",
+  "Skalsteg":"Scale degree","Ackordtyp":"Chord type","Halsdiagram med ackordets toner":"Neck diagram with the notes of the chord","Vad halsen visar":"What the neck shows",
+  "Varför funkar ackordet?":"Why does this chord work?","Hur funkar greppen?":"How do the shapes work?",
+  "Varje sträng ligger öppen eller greppas på ett band vars ton hör till ackordet — max fyra fingrar, max fem bands spännvidd. Grepp med grundtonen i basen visas först, grupperade efter läge på halsen; omvändningar (annan ackordton i basen) ligger hopfällda längst ner. Tryck på ett grepp för att höra det.":"Every string is either open or fretted on a note that belongs to the chord — four fingers at most, spanning five frets at most. Shapes with the root in the bass come first, grouped by position on the neck; inversions (another chord tone in the bass) are folded away at the bottom. Tap a shape to hear it.",
+  "Filter":"Filters","Minst en öppen sträng":"At least one open string","Undvik barré":"Avoid barre","Visa skaltoner i greppen":"Show scale notes in the shapes",
+  "Lägsta läge:":"Lowest position:","band 0":"fret 0","Sortering":"Sort by","Öppnast först":"Most open first","Läge, lågt till högt":"Position, low to high","Enklast att greppa":"Easiest to play",
+  "Fler ackord i tonarten (sus, add9, 6 …)":"More chords in the key (sus, add9, 6 …)",
+  "Din ackordföljd":"Your chord progression","Varför?":"Why?","Tempo":"Tempo",
+  "Spela följden":"Play the progression","Sätt in en sekundärdominant före sitt målackord":"Insert a secondary dominant before its target chord","Lägg till sekundärdominant":"Add a secondary dominant",
+  "Sätt in eller byt till ett lånat ackord":"Insert or swap in a borrowed chord","Lägg till lånat ackord":"Add a borrowed chord","+Lån":"+Bor.",
+  "Ångra":"Undo","Visa greppen":"Show the shapes",
+  "Samla i ett läge – välj grepp så att handen flyttar sig så lite som möjligt":"Keep in one position – pick shapes so that your hand moves as little as possible","Samla i ett läge":"Keep in one position",
+  "Spara under Följder → Mina":"Save under Library → Mine","Spara":"Save","Rensa följden":"Clear the progression","Rensa":"Clear","Namn på följden":"Name of the progression","Avbryt":"Cancel",
+  "Samling":"Collection","Hals som följer uppspelningen":"Neck that follows the playback",
+  "Tonart":"Key","Klar":"Done","Grundton":"Root","Skala":"Scale","Stämning":"Tuning","Varför funkar följden?":"Why does this progression work?","Komp":"Comping"
+};
+document.documentElement.lang=LANG;
+if(LANG==="en"){
+  document.title="Ackordkartan – guitar chord map";
+  const en=x=>HTML_EN[x.trim()], w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  while(w.nextNode()){ const n=w.currentNode, t=n.parentNode.tagName!=="SCRIPT" && en(n.data); if(t) n.data=n.data.replace(n.data.trim(),()=>t); }
+  document.querySelectorAll("[aria-label],[title],[placeholder]").forEach(e=>["aria-label","title","placeholder"].forEach(k=>{
+    const t=e.hasAttribute(k) && en(e.getAttribute(k)); if(t) e.setAttribute(k,t); }));
+}
+
 /* ---------- Musikteori ---------- */
 const SHARP=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
 const nn=pc=>SHARP[((pc%12)+12)%12];   // tonartsneutral stavning (strängnamn, sparade följder utan ackordkontext)
@@ -664,10 +708,10 @@ const MODES={
 
 /* Pentatonik och blues är tonurval på halsen, inte skalor i MODES: ackordbygget och stavningen förutsätter sju toner. */
 const NECK_SCALES={
-  hela:{lbl:"Hela skalan"},
-  moll:{lbl:"Mollpenta",full:"mollpentatonik",iv:[0,3,5,7,10]},
-  dur:{lbl:"Durpenta",full:"durpentatonik",iv:[0,2,4,7,9]},
-  blues:{lbl:"Blues",full:"bluesskala",iv:[0,3,5,6,7,10]}   // mollpentatonik + ♭5
+  hela:{lbl:tr("Hela skalan","Full scale")},
+  moll:{lbl:tr("Mollpenta","Minor penta"),full:tr("mollpentatonik","minor pentatonic"),iv:[0,3,5,7,10]},
+  dur:{lbl:tr("Durpenta","Major penta"),full:tr("durpentatonik","major pentatonic"),iv:[0,2,4,7,9]},
+  blues:{lbl:"Blues",full:tr("bluesskala","blues scale"),iv:[0,3,5,6,7,10]}   // mollpentatonik + ♭5
 };
 
 const QUALITIES=[
@@ -773,7 +817,7 @@ try{ if(localStorage.getItem(SCALE_KEY)==="0") state.showScale=false; }catch(err
 
 /* ---------- Tema ---------- */
 const THEME_KEY="ackordkartan:theme";
-const THEME_LABELS={auto:"🖥 Auto", light:"☀ Ljust", dark:"🌙 Mörkt"};
+const THEME_LABELS={auto:"🖥 Auto", light:tr("☀ Ljust","☀ Light"), dark:tr("🌙 Mörkt","🌙 Dark")};
 let themeMode="auto";
 try{ themeMode=localStorage.getItem(THEME_KEY)||"auto"; }catch(err){ /* privat läge o.dyl. — kör auto denna session */ }
 function applyTheme(){
@@ -977,7 +1021,7 @@ function triadOf(ch){
   return third==null||fifth==null?null:[0,third,fifth];
 }
 const TRI_SETS=["E A D","A D G","D G B","G B E"];
-const INV_NAMES=["Grundläge","1:a omvändningen","2:a omvändningen"];
+const INV_NAMES=tr(["Grundläge","1:a omvändningen","2:a omvändningen"],["Root position","1st inversion","2nd inversion"]);
 const triadCache=new Map();
 function triadShapes(ch,set=state.triSet){
   const iv=triadOf(ch); if(!iv) return [];
@@ -1010,7 +1054,7 @@ function leadText(a,b,ca,cb){
   for(let s=0;s<6;s++){
     if(a.frets[s]<0) continue;
     const x=chordPcName(ca,(T[s]+a.frets[s])%12), y=chordPcName(cb,(T[s]+b.frets[s])%12);
-    out.push(a.frets[s]===b.frets[s]?`<b>${y} kvar</b>`:`${x}→${y}`);
+    out.push(a.frets[s]===b.frets[s]?`<b>${y} ${tr("kvar","stays")}</b>`:`${x}→${y}`);
   }
   return out.join(" · ");
 }
@@ -1019,8 +1063,8 @@ function renderTriadsNow(){
   const box=el("triads"), ch=state.chord; box.innerHTML="";
   if(!ch) return;
   const list=triadShapes(ch), iv=triadOf(ch);
-  box.innerHTML=`<div class="sec-head"><h2>Treklanger</h2><span>${iv?iv.map(i=>chordPcName(ch,(ch.root+i)%12)).join(" ")+" på tre strängar":""}</span></div>`+
-    `<div class="pills" role="group" aria-label="Strängar" style="margin-bottom:9px"></div>`;
+  box.innerHTML=`<div class="sec-head"><h2>${tr("Treklanger","Triads")}</h2><span>${iv?iv.map(i=>chordPcName(ch,(ch.root+i)%12)).join(" ")+tr(" på tre strängar"," on three strings"):""}</span></div>`+
+    `<div class="pills" role="group" aria-label="${tr("Strängar","Strings")}" style="margin-bottom:9px"></div>`;
   const pills=box.querySelector(".pills");
   TRI_SETS.forEach((_,i)=>{
     const b=document.createElement("button"), T=TUNINGS[state.tuning];
@@ -1029,7 +1073,7 @@ function renderTriadsNow(){
     b.onclick=()=>setComp({triSet:i});
     pills.appendChild(b);
   });
-  if(!list.length){ box.insertAdjacentHTML("beforeend",`<div class="empty">${iv?"Ingen sluten treklang på de här strängarna i den här stämningen.":ch.name+" saknar ters eller kvint, så det finns ingen treklang."}</div>`); return; }
+  if(!list.length){ box.insertAdjacentHTML("beforeend",`<div class="empty">${iv?tr("Ingen sluten treklang på de här strängarna i den här stämningen.","No close triad on these strings in this tuning."):ch.name+tr(" saknar ters eller kvint, så det finns ingen treklang."," has no third or no fifth, so there is no triad.")}</div>`); return; }
   const grid=document.createElement("div"); grid.className="grid";
   list.slice(0,6).forEach(v=>{
     const c=document.createElement("button"); c.className="card";
@@ -1038,7 +1082,7 @@ function renderTriadsNow(){
     grid.appendChild(c);
   });
   box.appendChild(grid);
-  if(ch.iv.length>3) box.insertAdjacentHTML("beforeend",`<p class="hint">Tre strängar räcker till treklangen i ${ch.name}. Resten (${ch.iv.filter(i=>!iv.includes(i)).map(i=>chordPcName(ch,(ch.root+i)%12)).join(" ")}) kan basen eller melodin ta.</p>`);
+  if(ch.iv.length>3) box.insertAdjacentHTML("beforeend",`<p class="hint">${tr(`Tre strängar räcker till treklangen i ${ch.name}. Resten`,`Three strings are enough for the triad in ${ch.name}. The rest`)} (${ch.iv.filter(i=>!iv.includes(i)).map(i=>chordPcName(ch,(ch.root+i)%12)).join(" ")}) ${tr("kan basen eller melodin ta.","can go to the bass or the melody.")}</p>`);
 }
 // Byt kompsätt/strängtrio: gamla greppval gäller inte de nya listorna
 function setComp(patch){
@@ -1105,12 +1149,12 @@ function baseVoicing(chord){
 }
 const STYLE_PROGS=[
   {key:"blues", name:"Blues", seqs:[
-    {label:"12-takters blues", seq:[
+    {label:tr("12-takters blues","12-bar blues"), seq:[
       [0,"7"],[0,"7"],[0,"7"],[0,"7"],
       [5,"7"],[5,"7"],[0,"7"],[0,"7"],
       [7,"7"],[5,"7"],[0,"7"],[0,"7"]
     ]},
-    {label:"8-takters blues", seq:[
+    {label:tr("8-takters blues","8-bar blues"), seq:[
       [0,""],[0,""],[0,""],[0,""],
       [5,"7"],[5,"7"],[0,""],[7,"7"]
     ]}
@@ -1120,22 +1164,22 @@ const STYLE_PROGS=[
   {key:"country", name:"Country", seqs:[{seq:[[5,""],[2,"7"],[7,"7"],[0,""]]}]},
   {key:"jazz", name:"Jazz", seqs:[
     {label:"ii–V–I", seq:[[2,"m7"],[7,"7"],[0,"maj7"]]},
-    {label:"Moll ii–V–I", seq:[[2,"m7"],[7,"9"],[0,"6"]]},
-    {label:"Kromatisk ii–V–I", seq:[[8,"m7"],[7,"7"],[0,"maj7"]]},
-    {label:"I–ii–V–I (vändning)", seq:[[0,"7"],[2,"m7"],[7,"7"],[0,"7"]]},
-    {label:"vi–ii–V–I (vändning)", seq:[[9,"m7"],[2,"m7"],[7,"7"],[0,"7"]]},
-    {label:"Kromatisk dominantkedja", seq:[[0,"7"],[11,"7"],[10,"7"],[9,"7"]]},
+    {label:tr("Moll ii–V–I","Minor ii–V–I"), seq:[[2,"m7"],[7,"9"],[0,"6"]]},
+    {label:tr("Kromatisk ii–V–I","Chromatic ii–V–I"), seq:[[8,"m7"],[7,"7"],[0,"maj7"]]},
+    {label:tr("I–ii–V–I (vändning)","I–ii–V–I (turnaround)"), seq:[[0,"7"],[2,"m7"],[7,"7"],[0,"7"]]},
+    {label:tr("vi–ii–V–I (vändning)","vi–ii–V–I (turnaround)"), seq:[[9,"m7"],[2,"m7"],[7,"7"],[0,"7"]]},
+    {label:tr("Kromatisk dominantkedja","Chromatic dominant chain"), seq:[[0,"7"],[11,"7"],[10,"7"],[9,"7"]]},
     {label:"I–ii–V", seq:[[0,"maj7"],[2,"m7"],[7,"7"]]},
-    {label:"Kromatisk nedgång", seq:[[0,"7"],[11,"m7♭5"],[10,"maj7"]]},
-    {label:"Bakdörrsvändning", seq:[[0,"maj7"],[7,"m7"],[0,"9"],[5,"maj7"]]},
-    {label:"Utökad ii–V–I", seq:[[2,"m7"],[7,"9"],[0,"maj7"],[4,"9"],[9,"13"]]},
-    {label:"Lång kromatisk vändning", seq:[[0,"7"],[6,"9"],[5,"9"],[11,"13"],[0,"13"],[7,"9"],[6,"9"],[5,"9"],[0,"7"]]},
-    {label:"12-takters jazzblues", seq:[[0,"7"],[5,"7"],[0,"7"],[0,"7"],[5,"7"],[5,"7"],[0,"7"],[9,"7"],[2,"m7"],[7,"7"],[0,"7"],[7,"7"]]}
+    {label:tr("Kromatisk nedgång","Chromatic descent"), seq:[[0,"7"],[11,"m7♭5"],[10,"maj7"]]},
+    {label:tr("Bakdörrsvändning","Backdoor turnaround"), seq:[[0,"maj7"],[7,"m7"],[0,"9"],[5,"maj7"]]},
+    {label:tr("Utökad ii–V–I","Extended ii–V–I"), seq:[[2,"m7"],[7,"9"],[0,"maj7"],[4,"9"],[9,"13"]]},
+    {label:tr("Lång kromatisk vändning","Long chromatic turnaround"), seq:[[0,"7"],[6,"9"],[5,"9"],[11,"13"],[0,"13"],[7,"9"],[6,"9"],[5,"9"],[0,"7"]]},
+    {label:tr("12-takters jazzblues","12-bar jazz blues"), seq:[[0,"7"],[5,"7"],[0,"7"],[0,"7"],[5,"7"],[5,"7"],[0,"7"],[9,"7"],[2,"m7"],[7,"7"],[0,"7"],[7,"7"]]}
   ]},
   {key:"bossa", name:"Bossa nova", seqs:[{seq:[[0,"maj7"],[9,"m7"],[2,"m7"],[7,"7"]]}]},
   {key:"flamenco", name:"Flamenco", seqs:[{seq:[[1,""],[0,""],[8,""],[3,"",10]]}]},
-  {key:"spansk", name:"Spansk musik", seqs:[{seq:[[0,"m"],[10,""],[8,""],[7,""]]}]},
-  {key:"klassisk", name:"Klassisk musik", seqs:[{seq:[[0,""],[5,""],[0,"",7],[7,""],[0,""]]}]},
+  {key:"spansk", name:tr("Spansk musik","Spanish"), seqs:[{seq:[[0,"m"],[10,""],[8,""],[7,""]]}]},
+  {key:"klassisk", name:tr("Klassisk musik","Classical"), seqs:[{seq:[[0,""],[5,""],[0,"",7],[7,""],[0,""]]}]},
   {key:"reggae", name:"Reggae", seqs:[{seq:[[0,"m"],[8,""],[7,"m"],[0,"m"]]}]}
 ];
 
@@ -1316,11 +1360,11 @@ function drawNeck(){
   neckInto(el("neck"),ch,state,state.tuning);
   const root=spell(state.root,keyLetter(state.root,state.mode));
   const parts=[];
-  if(ch) parts.push(`${ch.name}: ${ch.iv.map(i=>{ const pc=(ch.root+i)%12; return chordPcName(ch,pc)+(state.neckIv?" ("+ivName(ch,pc)+")":""); }).join(" · ")}. Fyllda punkter är ackordstoner, brons är grundtonen.`);
-  if(n.iv) parts.push(`Ihåliga ringar är ${root}-${n.full}: ${neckPcs(state).map(pc=>nk(pc)).join(" · ")}.`);
-  if(state.neckIv && ch) parts.push(`Siffrorna är intervall från ${ch.rootName}.`);
-  if(box) parts.push(`Läge ${state.neckPos}: band ${box[0]}–${box[1]}.`);
-  parts.push("Tryck på halsen för att höra tonen.");
+  if(ch) parts.push(`${ch.name}: ${ch.iv.map(i=>{ const pc=(ch.root+i)%12; return chordPcName(ch,pc)+(state.neckIv?" ("+ivName(ch,pc)+")":""); }).join(" · ")}${tr(". Fyllda punkter är ackordstoner, brons är grundtonen.",". Filled dots are chord tones, bronze is the root.")}`);
+  if(n.iv) parts.push(`${tr(`Ihåliga ringar är ${root}-${n.full}`,`Hollow rings are ${root} ${n.full}`)}: ${neckPcs(state).map(pc=>nk(pc)).join(" · ")}.`);
+  if(state.neckIv && ch) parts.push(tr(`Siffrorna är intervall från ${ch.rootName}.`,`The numbers are intervals from ${ch.rootName}.`));
+  if(box) parts.push(tr(`Läge ${state.neckPos}: band ${box[0]}–${box[1]}.`,`Position ${state.neckPos}: frets ${box[0]}–${box[1]}.`));
+  parts.push(tr("Tryck på halsen för att höra tonen.","Tap the neck to hear the note."));
   el("neckHint").textContent=parts.join(" ");
 }
 // Reglagen ovanför/under varje hals: tonurval, läge och tonnamn/intervall. Samma val på alla ställen.
@@ -1329,12 +1373,12 @@ function renderNeckCtl(){
   document.querySelectorAll(".neckctl").forEach(box=>{
     // byggs en gång och uppdateras sedan på plats, annars tappar en <select> fokus mitt i piltangentsbläddring
     const first=!box.firstChild;
-    if(first) box.innerHTML=`<select aria-label="Tonurval på halsen">${Object.entries(NECK_SCALES).map(([k,n])=>`<option value="${k}">${n.lbl}</option>`).join("")}</select>`+
-      `<select aria-label="Läge på halsen"><option value="0">Hela halsen</option>${[1,2,3,4,5].map(p=>`<option value="${p}"></option>`).join("")}</select>`+
-      `<button class="pill small" aria-pressed="${state.neckIv}" title="Visa intervall (1 ♭3 5) i stället för tonnamn">1 ♭3 5</button>`+
-      (box.dataset.scaleplay?`<button class="pill small" data-playbtn="skala" data-lbl="▶ Spela läget" title="Spela skalan upp och ner i valt läge">▶ Spela läget</button>`:"");
+    if(first) box.innerHTML=`<select aria-label="${tr("Tonurval på halsen","Notes shown on the neck")}">${Object.entries(NECK_SCALES).map(([k,n])=>`<option value="${k}">${n.lbl}</option>`).join("")}</select>`+
+      `<select aria-label="${tr("Läge på halsen","Position on the neck")}"><option value="0">${tr("Hela halsen","Whole neck")}</option>${[1,2,3,4,5].map(p=>`<option value="${p}"></option>`).join("")}</select>`+
+      `<button class="pill small" aria-pressed="${state.neckIv}" title="${tr("Visa intervall (1 ♭3 5) i stället för tonnamn","Show intervals (1 ♭3 5) instead of note names")}">1 ♭3 5</button>`+
+      (box.dataset.scaleplay?`<button class="pill small" data-playbtn="skala" data-lbl="${tr("▶ Spela läget","▶ Play position")}" title="${tr("Spela skalan upp och ner i valt läge","Play the scale up and down in the chosen position")}">${tr("▶ Spela läget","▶ Play position")}</button>`:"");
     const [sc,pos]=box.querySelectorAll("select"), [iv,play]=box.querySelectorAll("button");
-    [1,2,3,4,5].forEach(p=>{ const b=neckBox(state,tuning,p); pos.options[p].textContent=`Läge ${p} · ${b[0]}–${b[1]}`; });
+    [1,2,3,4,5].forEach(p=>{ const b=neckBox(state,tuning,p); pos.options[p].textContent=`${tr("Läge","Pos.")} ${p} · ${b[0]}–${b[1]}`; });
     iv.setAttribute("aria-pressed",state.neckIv);
     sc.value=state.neckScale; pos.value=state.neckPos;
     if(!first) return;
@@ -1388,10 +1432,10 @@ function renderFollow(){
     const next=n>1 && (follow.i+1<n || state.loop) ? follow.items[(follow.i+1)%n] : null;
     // samma ackord igen (12-takters blues o.d.) är inget byte att sikta mot
     const aim=next && next.chord && !(next.chord.root===it.chord.root && next.chord.sfx===it.chord.sfx) ? next.chord : null;
-    box.querySelector(".fnow").innerHTML=it.label+(next?`<span class="fnext">sedan ${next.label}${aim?` · sikta på <b>${aimPcs(aim).map(pc=>chordPcName(aim,pc)).join(" ")}</b>`:""}</span>`:"");
+    box.querySelector(".fnow").innerHTML=it.label+(next?`<span class="fnext">${tr("sedan","then")} ${next.label}${aim?` · ${tr("sikta på","aim for")} <b>${aimPcs(aim).map(pc=>chordPcName(aim,pc)).join(" ")}</b>`:""}</span>`:"");
     const svg=box.querySelector("svg");
     neckInto(svg,it.chord,follow.key,follow.tuning,follow.aim?aim:null);
-    svg.setAttribute("aria-label","Halsdiagram: "+it.label);
+    svg.setAttribute("aria-label",tr("Halsdiagram: ","Neck diagram: ")+it.label);
     // scrolla till läget när det är nytt för den här halsen, men stör inte om man själv har scrollat
     const nb=neckBox(follow.key,TUNINGS[follow.tuning]||TUNINGS[state.tuning]);
     if(nb && svg.dataset.box!==String(nb)) scrollNeckTo(svg,nb);
@@ -1464,7 +1508,7 @@ function markStep(owner,i){
 function updatePlayButtons(){
   document.querySelectorAll("[data-playbtn]").forEach(b=>{
     const on=player.owner===b.dataset.playbtn;
-    b.textContent=on?(b.dataset.compact?"■":"■ Stopp"):(b.dataset.lbl||(b.dataset.compact?"▶":"▶ Spela"));
+    b.textContent=on?(b.dataset.compact?"■":tr("■ Stopp","■ Stop")):(b.dataset.lbl||(b.dataset.compact?"▶":tr("▶ Spela","▶ Play")));
     b.setAttribute("aria-pressed",on);
   });
 }
@@ -1526,16 +1570,16 @@ async function startPlayer(owner,cycleFn){
    P = tummen på nästa bassträng, i/m/a = pek/lång/ring på tredje/andra/första strängen uppifrån.
    swing: åttondelen efter slaget kommer sent (2/3). off: ackordbytet behöver inget eget anslag. dur: klangens längd i slag. */
 const PATTERNS={
-  slag:    {lbl:"Fjärdedelar", len:4, ev:[[0,"D"],[1,"d"],[2,"d"],[3,"d"]]},
+  slag:    {lbl:tr("Fjärdedelar","Quarter notes"), len:4, ev:[[0,"D"],[1,"d"],[2,"d"],[3,"d"]]},
   ballad:  {lbl:"Ballad", len:4, ev:[[0,"D"],[2,"d"],[3,"d"],[3.5,"u"]]},
-  pop:     {lbl:"Pop / visa", len:4, ev:[[0,"D"],[1,"d"],[1.5,"U"],[2.5,"U"],[3,"d"],[3.5,"u"]]},
-  rock:    {lbl:"Rockåttondelar", len:4, dur:.42, ev:[[0,"D"],[.5,"d"],[1,"D"],[1.5,"d"],[2,"D"],[2.5,"d"],[3,"D"],[3.5,"d"]]},
+  pop:     {lbl:tr("Pop / visa","Pop / folk"), len:4, ev:[[0,"D"],[1,"d"],[1.5,"U"],[2.5,"U"],[3,"d"],[3.5,"u"]]},
+  rock:    {lbl:tr("Rockåttondelar","Rock eighths"), len:4, dur:.42, ev:[[0,"D"],[.5,"d"],[1,"D"],[1.5,"d"],[2,"D"],[2.5,"d"],[3,"D"],[3.5,"d"]]},
   shuffle: {lbl:"Shuffle", len:4, swing:true, ev:[[0,"D"],[.5,"u"],[1,"D"],[1.5,"u"],[2,"D"],[2.5,"u"],[3,"D"],[3.5,"u"]]},
-  swing:   {lbl:"Swing, fyra i takten", len:4, dur:.6, ev:[[0,"d"],[1,"D"],[2,"d"],[3,"D"]]},
-  reggae:  {lbl:"Reggae, baktakt", len:4, dur:.3, off:true, ev:[[1,"D"],[3,"D"]]},
+  swing:   {lbl:tr("Swing, fyra i takten","Swing, four to the bar"), len:4, dur:.6, ev:[[0,"d"],[1,"D"],[2,"d"],[3,"D"]]},
+  reggae:  {lbl:tr("Reggae, baktakt","Reggae, offbeat"), len:4, dur:.3, off:true, ev:[[1,"D"],[3,"D"]]},
   bossa:   {lbl:"Bossa", len:8, dur:1, ev:[[0,"d"],[1.5,"d"],[3,"d"],[5,"d"],[6.5,"d"]]},
-  finger:  {lbl:"Fingerspel, brutet", len:4, pick:true, ev:[[0,"p"],[.5,"i"],[1,"m"],[1.5,"a"],[2,"P"],[2.5,"a"],[3,"m"],[3.5,"i"]]},
-  travis:  {lbl:"Fingerspel, växelbas", len:4, pick:true, ev:[[0,"p"],[0,"a"],[1,"P"],[1.5,"m"],[2,"p"],[2.5,"a"],[3,"P"],[3.5,"m"]]}
+  finger:  {lbl:tr("Fingerspel, brutet","Fingerpicking, arpeggio"), len:4, pick:true, ev:[[0,"p"],[.5,"i"],[1,"m"],[1.5,"a"],[2,"P"],[2.5,"a"],[3,"m"],[3.5,"i"]]},
+  travis:  {lbl:tr("Fingerspel, växelbas","Fingerpicking, alternating bass"), len:4, pick:true, ev:[[0,"p"],[0,"a"],[1,"P"],[1.5,"m"],[2,"p"],[2.5,"a"],[3,"P"],[3.5,"m"]]}
 };
 const GLYPH={D:"↓",d:"↓",U:"↑",u:"↑"};
 function patternCells(p){
@@ -1595,13 +1639,13 @@ function renderCompSheet(){ keepFocus(el("compBody"),renderCompSheetNow); }
 function renderCompSheetNow(){
   const box=el("compBody"), T=TUNINGS[state.tuning];
   const pill=(attr,on,txt)=>`<button class="pill small" ${attr} aria-pressed="${on}">${txt}</button>`;
-  box.innerHTML=`<div class="sheetlbl">Mönster</div><div class="patlist">`+
+  box.innerHTML=`<div class="sheetlbl">${tr("Mönster","Pattern")}</div><div class="patlist">`+
     Object.entries(PATTERNS).map(([k,p])=>`<button class="patbtn" data-pat="${k}" aria-pressed="${state.pattern===k}"><b>${p.lbl}</b><span>${patternCells(p).join(" ")}</span></button>`).join("")+`</div>`+
-    `<p class="hint">↓ nedslag, ↑ uppslag på de ljusa strängarna, · handen rör sig men slår inte. p = tummen, i m a = pek-, lång- och ringfinger. Håll handen i gång hela tiden, även på prickarna: det är det som ger sväng.</p>`+
-    `<div class="sheetlbl">Grepp</div><div class="pills">${pill('data-comp="grepp"',state.comp==="grepp","Hela grepp")}${[3,2,1,0].map(i=>pill(`data-tri="${i}"`,state.comp==="tri"&&state.triSet===i,"Treklanger "+[0,1,2].map(k=>nn(T[i+k])).join(" "))).join("")}</div>`+
-    `<p class="hint">Treklanger går kortaste vägen mellan ackorden. Under varje diagram står vilka toner som ligger kvar och vilka som flyttas.</p>`+
-    `<div class="sheetlbl">Medan du spelar</div><div class="row">`+
-    [["bass","Bas"],["click","Klick"],["countIn","Räkna in"],["ramp","Öka tempot 4 bpm per varv"]].map(([k,l])=>`<label class="toggle"><input type="checkbox" data-opt="${k}" ${state[k]?"checked":""}> ${l}</label>`).join("")+`</div>`;
+    `<p class="hint">${tr("↓ nedslag, ↑ uppslag på de ljusa strängarna, · handen rör sig men slår inte. p = tummen, i m a = pek-, lång- och ringfinger. Håll handen i gång hela tiden, även på prickarna: det är det som ger sväng.","↓ downstroke, ↑ upstroke on the treble strings, · the hand moves but does not strike. p = thumb, i m a = index, middle and ring finger. Keep your hand moving all the time, even on the dots: that is what makes it groove.")}</p>`+
+    `<div class="sheetlbl">${tr("Grepp","Shapes")}</div><div class="pills">${pill('data-comp="grepp"',state.comp==="grepp",tr("Hela grepp","Full chords"))}${[3,2,1,0].map(i=>pill(`data-tri="${i}"`,state.comp==="tri"&&state.triSet===i,tr("Treklanger ","Triads ")+[0,1,2].map(k=>nn(T[i+k])).join(" "))).join("")}</div>`+
+    `<p class="hint">${tr("Treklanger går kortaste vägen mellan ackorden. Under varje diagram står vilka toner som ligger kvar och vilka som flyttas.","Triads take the shortest path between the chords. Below each diagram you see which notes stay and which ones move.")}</p>`+
+    `<div class="sheetlbl">${tr("Medan du spelar","While you play")}</div><div class="row">`+
+    [["bass",tr("Bas","Bass")],["click",tr("Klick","Click")],["countIn",tr("Räkna in","Count in")],["ramp",tr("Öka tempot 4 bpm per varv","Raise the tempo 4 bpm per loop")]].map(([k,l])=>`<label class="toggle"><input type="checkbox" data-opt="${k}" ${state[k]?"checked":""}> ${l}</label>`).join("")+`</div>`;
   box.querySelectorAll("[data-pat]").forEach(b=>b.onclick=()=>{ state.pattern=b.dataset.pat; renderCompSheet(); renderStrip(); });
   box.querySelectorAll("[data-comp]").forEach(b=>b.onclick=()=>setComp({comp:"grepp"}));
   box.querySelectorAll("[data-tri]").forEach(b=>b.onclick=()=>setComp({comp:"tri",triSet:+b.dataset.tri}));
@@ -1634,12 +1678,13 @@ async function togglePlayback(owner,voicings,info){
 }
 // Tempo-/slinginställningarna finns både i byggbrickan och i Följder – samma state, ritas på båda ställena.
 function renderPlaySettings(){
+  const beats=state.beatsPerChord+" "+tr("slag",state.beatsPerChord===1?"beat":"beats");
   document.querySelectorAll(".playset").forEach(box=>keepFocus(box,()=>{
-    box.innerHTML=`<button data-d="-10" aria-label="Långsammare">−</button><span class="bpm">${state.bpm}<span class="long"> bpm</span></span><button data-d="10" aria-label="Snabbare">+</button>`+
-      `<button class="beats" title="Slag per ackord" aria-label="${state.beatsPerChord} slag per ackord">${state.beatsPerChord} slag</button>`+
-      `<button class="loop" aria-pressed="${state.loop}" title="Spela om och om igen" aria-label="Slinga">↻<span class="long"> Slinga</span></button>`+
-      `<button class="hals" aria-pressed="${state.followNeck}" title="Visa halsen med ackordets toner medan följden spelas">Hals</button>`+
-      `<button class="komp" aria-haspopup="dialog" title="Kompmönster, treklanger, bas, klick och tempoökning">Komp</button>`;
+    box.innerHTML=`<button data-d="-10" aria-label="${tr("Långsammare","Slower")}">−</button><span class="bpm">${state.bpm}<span class="long"> bpm</span></span><button data-d="10" aria-label="${tr("Snabbare","Faster")}">+</button>`+
+      `<button class="beats" title="${tr("Slag per ackord","Beats per chord")}" aria-label="${beats} ${tr("per ackord","per chord")}">${beats}</button>`+
+      `<button class="loop" aria-pressed="${state.loop}" title="${tr("Spela om och om igen","Play over and over")}" aria-label="${tr("Slinga","Loop")}">↻<span class="long"> ${tr("Slinga","Loop")}</span></button>`+
+      `<button class="hals" aria-pressed="${state.followNeck}" title="${tr("Visa halsen med ackordets toner medan följden spelas","Show the neck with the chord tones during playback")}">${tr("Hals","Neck")}</button>`+
+      `<button class="komp" aria-haspopup="dialog" title="${tr("Kompmönster, treklanger, bas, klick och tempoökning","Strumming patterns, triads, bass, click and tempo increase")}">${tr("Komp","Comp")}</button>`;
     box.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{ state.bpm=Math.min(200,Math.max(40,state.bpm+ +b.dataset.d)); renderPlaySettings(); });
     box.querySelector(".beats").onclick=()=>{ state.beatsPerChord=state.beatsPerChord===1?2:state.beatsPerChord===2?4:1; renderPlaySettings(); if(state.progStyle==="fraser"){ if(player.owner==="fras-egen") stopPlayback(); renderLibrary(); } };
     box.querySelector(".loop").onclick=()=>{ state.loop=!state.loop; renderPlaySettings(); renderFollow(); };
@@ -1662,15 +1707,19 @@ function el(id){return document.getElementById(id);}
    öppnar ett bottenark (<dialog>) med grundton, skala och stämning. Valen i arket gäller direkt; arket stängs med
    Klar, Esc eller tryck utanför. */
 const MODE_SHORT={"Dur (jonisk)":"dur","Moll (eolisk)":"moll","Dorisk":"dorisk","Mixolydisk":"mixolydisk","Lydisk":"lydisk","Frygisk":"frygisk","Harmonisk moll":"harmonisk moll"};
-const tuningName=t=>t.split("  ")[0];
+const MODE_EN={"Dur (jonisk)":"major","Moll (eolisk)":"minor","Dorisk":"Dorian","Mixolydisk":"Mixolydian","Lydisk":"Lydian","Frygisk":"Phrygian","Harmonisk moll":"harmonic minor"};
+const TUNING_EN={"Öppen G":"Open G","Öppen D":"Open D","Ett halvt steg ned":"Half step down","Ett helt steg ned":"Whole step down"};
+// Namnen som visas i arket; nycklarna i MODES och TUNINGS är alltid svenska
+const modeLabel=m=>tr(m,({"Dur (jonisk)":"Major (Ionian)","Moll (eolisk)":"Minor (Aeolian)","Harmonisk moll":"Harmonic minor"})[m]||MODE_EN[m]);
+const tuningName=t=>{ const n=t.split("  ")[0]; return tr(n,TUNING_EN[n]||n); };
 const tuningNotes=t=>t.split("  ")[1]||"";
 function keyName(pc=state.root,mode=state.mode){
   const r=spell(pc,keyLetter(pc,mode)), m=MODE_SHORT[mode]||mode;
-  return (m==="dur"||m==="moll")?r+"-"+m:r+" "+m;
+  return tr((m==="dur"||m==="moll")?r+"-"+m:r+" "+m, r+" "+MODE_EN[mode]);
 }
 function renderRoots(){
   el("keyBtn").innerHTML=`<span class="k">${keyName()}</span><span class="t">${tuningName(state.tuning)} ▾</span>`;
-  el("keyBtn").setAttribute("aria-label",`Tonart ${keyName()}, stämning ${tuningName(state.tuning)}. Byt`);
+  el("keyBtn").setAttribute("aria-label",tr(`Tonart ${keyName()}, stämning ${tuningName(state.tuning)}. Byt`,`Key ${keyName()}, tuning ${tuningName(state.tuning)}. Change`));
   renderKeySheet();
 }
 function renderKeySheet(){
@@ -1685,7 +1734,7 @@ function renderKeySheet(){
   const modes=el("sheetModes"); modes.innerHTML="";
   Object.keys(MODES).forEach(m=>{
     const b=document.createElement("button");
-    b.className="pill small"; b.textContent=m;
+    b.className="pill small"; b.textContent=modeLabel(m);
     b.setAttribute("aria-pressed",m===state.mode);
     b.onclick=()=>setMode(m);
     modes.appendChild(b);
@@ -1729,7 +1778,7 @@ function setRoot(pc){
 }
 function renderFamilies(){
   const box=el("families"); box.innerHTML="";
-  [["alla","Alla"],["treklang","Treklanger"],["septim","Septimackord"],["färg","Färgade"]].forEach(([k,lbl])=>{
+  [["alla",tr("Alla","All")],["treklang",tr("Treklanger","Triads")],["septim",tr("Septimackord","Seventh chords")],["färg",tr("Färgade","Colours")]].forEach(([k,lbl])=>{
     const b=document.createElement("button");
     b.className="pill small"; b.textContent=lbl;
     b.setAttribute("aria-pressed",state.family===k);
@@ -1740,7 +1789,7 @@ function renderFamilies(){
 // En väljare för hela biblioteket: Vanliga · stilarna · Mina
 function renderProgStyles(){
   const box=el("progStyles"); box.innerHTML="";
-  [["vanliga","Vanliga"],["fraser","Fraser"],...STYLE_PROGS.map(s=>[s.key,s.name]),["mina","Mina"+(savedProgs.length?" ("+savedProgs.length+")":"")]].forEach(([key,name])=>{
+  [["vanliga",tr("Vanliga","Common")],["fraser",tr("Fraser","Phrases")],...STYLE_PROGS.map(s=>[s.key,s.name]),["mina",tr("Mina","Mine")+(savedProgs.length?" ("+savedProgs.length+")":"")]].forEach(([key,name])=>{
     const b=document.createElement("button");
     b.className="pill small"; b.textContent=name;
     b.setAttribute("aria-pressed",state.progStyle===key);
@@ -1796,7 +1845,7 @@ function renderChords(){
     const open=state.colorOpen.has(deg);
     const b=document.createElement("button");
     b.className="chipmore";
-    b.textContent=open?"Dölj varianter":`+${n} varianter`;
+    b.textContent=open?tr("Dölj varianter","Hide variants"):tr(`+${n} varianter`,`+${n} variant${n===1?"":"s"}`);
     b.setAttribute("aria-expanded",open);
     b.onclick=()=>{ if(open) state.colorOpen.delete(deg); else state.colorOpen.add(deg); renderChords(); };
     box.appendChild(b);
@@ -1826,14 +1875,14 @@ function renderChords(){
     if(v){
       const dg=document.createElement("button");
       dg.className="chipdiagram";
-      dg.setAttribute("aria-label","Spela "+c.name);
+      dg.setAttribute("aria-label",tr("Spela ","Play ")+c.name);
       dg.innerHTML=diagram(v,undefined,c);
       dg.onclick=async()=>{ const ac=ctx(); if(ac.state==="suspended") await ac.resume(); strum(v.notes); };
       cell.appendChild(dg);
     }else{
       const empty=document.createElement("div");
       empty.className="empty";
-      empty.textContent="Inget grundgrepp";
+      empty.textContent=tr("Inget grundgrepp","No basic shape");
       cell.appendChild(empty);
     }
     box.appendChild(cell);
@@ -1858,18 +1907,18 @@ function progRow(items,opts){
     const cell=document.createElement("div");
     cell.className="progchord"+(it.mark?" mark-"+it.mark:"");
     cell.innerHTML=`<div class="cname">${it.label}</div>`+(it.roman?`<div class="croman">${it.roman}</div>`:"")+
-      (it.voicing?`<button class="progdiagram" aria-label="Spela ${it.label}">${diagram(it.voicing,it.tuning,it.chord,!!it.chord&&state.showScale)}</button>`:`<div class="empty" style="padding:14px 4px;font-size:11px">Inget grepp</div>`);
+      (it.voicing?`<button class="progdiagram" aria-label="${tr("Spela","Play")} ${it.label}">${diagram(it.voicing,it.tuning,it.chord,!!it.chord&&state.showScale)}</button>`:`<div class="empty" style="padding:14px 4px;font-size:11px">${tr("Inget grepp","No shape")}</div>`);
     if(it.voicing){
       cell.querySelector(".progdiagram").onclick=async()=>{
         const c=ctx(); if(c.state==="suspended") await c.resume();
         strum(it.voicing.notes);
       };
     }
-    if(it.lead) cell.insertAdjacentHTML("beforeend",`<div class="lead" title="Från föregående ackord">${it.lead}</div>`);
+    if(it.lead) cell.insertAdjacentHTML("beforeend",`<div class="lead" title="${tr("Från föregående ackord","From the previous chord")}">${it.lead}</div>`);
     if(opts.scrollable){
       const nav=document.createElement("div"); nav.className="prognav";
-      const prev=document.createElement("button"); prev.textContent="‹"; prev.setAttribute("aria-label","Föregående grepp för "+it.label);
-      const next=document.createElement("button"); next.textContent="›"; next.setAttribute("aria-label","Nästa grepp för "+it.label);
+      const prev=document.createElement("button"); prev.textContent="‹"; prev.setAttribute("aria-label",tr("Föregående grepp för ","Previous shape for ")+it.label);
+      const next=document.createElement("button"); next.textContent="›"; next.setAttribute("aria-label",tr("Nästa grepp för ","Next shape for ")+it.label);
       prev.onclick=()=>opts.onScroll(i,-1);
       next.onclick=()=>opts.onScroll(i,1);
       nav.append(prev,next);
@@ -1877,7 +1926,7 @@ function progRow(items,opts){
     }
     if(opts.onRemove){
       const rm=document.createElement("button");
-      rm.className="rm"; rm.textContent="✕"; rm.setAttribute("aria-label","Ta bort "+it.label);
+      rm.className="rm"; rm.textContent="✕"; rm.setAttribute("aria-label",tr("Ta bort ","Remove ")+it.label);
       rm.onclick=()=>opts.onRemove(i);
       cell.appendChild(rm);
     }
@@ -1892,13 +1941,13 @@ function progRow(items,opts){
   const key=opts.playKey||("row-"+Math.random().toString(36).slice(2));
   row.dataset.play=key;
   play.dataset.playbtn=key;
-  play.textContent=player.owner===key?"■ Stopp":"▶ Spela";
+  play.textContent=player.owner===key?tr("■ Stopp","■ Stop"):tr("▶ Spela","▶ Play");
   play.onclick=()=>togglePlayback(key,items.map(it=>it.voicing),followInfo(items,opts.followKey));
   actions.appendChild(play);
   if(opts.onGather){
     const gather=document.createElement("button");
-    gather.textContent="🎯 Samla i ett läge";
-    gather.title="Välj grepp så att handen flyttar sig så lite som möjligt";
+    gather.textContent=tr("🎯 Samla i ett läge","🎯 Keep in one position");
+    gather.title=tr("Välj grepp så att handen flyttar sig så lite som möjligt","Pick shapes so that your hand moves as little as possible");
     gather.onclick=opts.onGather;
     actions.appendChild(gather);
   }
@@ -1910,12 +1959,12 @@ function progRow(items,opts){
     actions.appendChild(b);
   });
   const why=document.createElement("button");
-  why.textContent="💡 Varför?";
+  why.textContent=tr("💡 Varför?","💡 Why?");
   why.onclick=()=>{ const inf=followInfo(items,opts.followKey); openWhy(inf.items,inf.key); };
   actions.appendChild(why);
   if(opts.onDelete){
     const del=document.createElement("button");
-    del.textContent="🗑 Ta bort";
+    del.textContent=tr("🗑 Ta bort","🗑 Delete");
     del.onclick=opts.onDelete;
     actions.appendChild(del);
   }
@@ -1959,12 +2008,12 @@ function voicingRow(seq,keyFn,rerender,opts){
       gatherIdx(lists).forEach((j,i)=>{ state.progVoicingIdx[keyFn(i)]=j; });
       rerender();
     },
-    actions:[{text:"✏️ Bygg vidare", onclick:()=>{
+    actions:[{text:tr("✏️ Bygg vidare","✏️ Build on it"), onclick:()=>{
       builderEdit(es=>{ es.splice(0,es.length,...seq.map((e,i)=>{
         const j=items[i].voicing?lists[i].indexOf(items[i].voicing):0, tri=lists[i]!==progVoicings(e.chord,e.bass);
         return {chord:e.chord, bass:e.bass??null, idx:tri?0:j, tri:tri?j:null};
       })); });
-      flashTray("Laddad från Följder – krydda, byt grepp eller spara som egen.");
+      flashTray(tr("Laddad från Följder – krydda, byt grepp eller spara som egen.","Loaded from the Library – spice it up, change shapes or save it as your own."));
       state.tab="bygg"; renderTabs(); window.scrollTo({top:0});
     }}]
   });
@@ -2027,7 +2076,7 @@ function renderBuiltinProgs(){
 function renderCustomProgs(){
   const box=el("library");
   if(!savedProgs.length){
-    box.innerHTML=`<div class="empty">Inga sparade ackordföljder än. Bygg en i fliken <b>Bygg</b> och tryck Spara.</div>`;
+    box.innerHTML=tr(`<div class="empty">Inga sparade ackordföljder än. Bygg en i fliken <b>Bygg</b> och tryck Spara.</div>`,`<div class="empty">No saved progressions yet. Make one in the <b>Build</b> tab and tap Save.</div>`);
     return;
   }
   savedProgs.forEach(p=>{
@@ -2041,7 +2090,7 @@ function renderCustomProgs(){
         savedProgs=savedProgs.filter(x=>x.id!==p.id);
         saveSavedProgs(savedProgs);
         renderProgStyles(); renderLibrary();
-        toast(`"${p.name}" borttagen`,"Ångra",()=>{
+        toast(tr(`"${p.name}" borttagen`,`"${p.name}" deleted`),tr("Ångra","Undo"),()=>{
           savedProgs.splice(Math.min(at,savedProgs.length),0,p);
           saveSavedProgs(savedProgs);
           renderProgStyles(); renderLibrary();
@@ -2129,16 +2178,16 @@ function renderBuilderChips(){
 function renderBuilder(){
   const entries=state.progBuilder.chords, map=progMap();
   const chips=el("trayChips"); chips.innerHTML="";
-  if(!entries.length) chips.innerHTML=`<span class="trayempty">Din följd hamnar här – tryck på ackord i kartan.</span>`;
+  if(!entries.length) chips.innerHTML=tr(`<span class="trayempty">Din följd hamnar här – tryck på ackord i kartan.</span>`,`<span class="trayempty">Your progression goes here – tap chords in the map.</span>`);
   entries.forEach((e,i)=>{
     const r=mapRole(e.chord,map), lbl=entryLabel(e);
     const wrap=document.createElement("span");
     wrap.className="tchip"+(r && r.kind!=="main"?" mark-"+r.kind:"");
     const nb=document.createElement("button");
-    nb.className="tn"; nb.textContent=lbl; nb.setAttribute("aria-label","Spela "+lbl);
+    nb.className="tn"; nb.textContent=lbl; nb.setAttribute("aria-label",tr("Spela ","Play ")+lbl);
     nb.onclick=()=>{ const v=entryVoicing(e); if(v) playNotes(v.notes); };
     const xb=document.createElement("button");
-    xb.className="tx"; xb.textContent="✕"; xb.setAttribute("aria-label","Ta bort "+lbl);
+    xb.className="tx"; xb.textContent="✕"; xb.setAttribute("aria-label",tr("Ta bort ","Remove ")+lbl);
     xb.onclick=()=>builderEdit(es=>es.splice(i,1));
     wrap.append(nb,xb);
     chips.appendChild(wrap);
@@ -2181,29 +2230,29 @@ function renderBuilder(){
    notes: [slag, längd, ton, teknik?] – h hammer-on, p pull-off, / slide, b bend ett helt steg, ~ vibrato.
    key "moll"/"dorisk" spelas från tonartens moll (parallellmollen i dur), "dur" från dess dur. */
 const PHRASES=[
-  {name:"Fråga och svar", key:"moll", scale:"moll", prog:[[0,"m",4],[10,"",4]],
-   desc:"Första takten frågar med mollpentatonik, andra svarar. Sista tonen är inte med i pentatoniken: den är tersen i nästa ackord, och därför hörs bytet i melodin.",
+  {name:tr("Fråga och svar","Question and answer"), key:"moll", scale:"moll", prog:[[0,"m",4],[10,"",4]],
+   desc:tr("Första takten frågar med mollpentatonik, andra svarar. Sista tonen är inte med i pentatoniken: den är tersen i nästa ackord, och därför hörs bytet i melodin.","The first bar asks in minor pentatonic, the second one answers. The last note is not in the pentatonic scale: it is the third of the next chord, and that is why you hear the change in the melody."),
    notes:[[0,.5,0],[.5,.5,3],[1,.5,5,"h"],[1.5,1.5,7],[3,.5,10],[3.5,.5,7],[4,1,5],[5,.5,3],[5.5,.5,5],[6,2,2,"~"]]},
-  {name:"Små treklanger på vandring", key:"moll", scale:"hela", prog:[[0,"m",2],[8,"",2],[10,"",2],[0,"m",2]],
-   desc:"Bara ackordtoner, en ny treklang varannat slag. Spela den först som ackord under Grepp → Treklanger, sedan ton för ton. Samma idé som i många kända avslutningssolon.",
+  {name:tr("Små treklanger på vandring","Small triads on the move"), key:"moll", scale:"hela", prog:[[0,"m",2],[8,"",2],[10,"",2],[0,"m",2]],
+   desc:tr("Bara ackordtoner, en ny treklang varannat slag. Spela den först som ackord under Grepp → Treklanger, sedan ton för ton. Samma idé som i många kända avslutningssolon.","Chord tones only, a new triad every other beat. Play it first as chords under Shapes → Triads, then note by note. The same idea as in many famous closing solos."),
    notes:[[0,.5,12],[.5,.5,7],[1,.5,3],[1.5,.5,7],[2,.5,15],[2.5,.5,12],[3,.5,8],[3.5,.5,12],[4,.5,17],[4.5,.5,14],[5,.5,10],[5.5,.5,14],[6,2,15,"~"]]},
-  {name:"Ledtonen", key:"moll", scale:"hela", prog:[[7,"7",4],[0,"m",4]],
-   desc:"Över femte steget byts skalans sjunde ton mot ledtonen, ett halvt steg under grundtonen. Hör hur den bygger spänning som släpper när du landar.",
+  {name:tr("Ledtonen","The leading tone"), key:"moll", scale:"hela", prog:[[7,"7",4],[0,"m",4]],
+   desc:tr("Över femte steget byts skalans sjunde ton mot ledtonen, ett halvt steg under grundtonen. Hör hur den bygger spänning som släpper när du landar.","Over the five chord, the seventh note of the scale is swapped for the leading tone, a half step below the root. Hear how it builds tension that lets go when you land."),
    notes:[[0,.5,14],[.5,.5,11],[1,.5,14],[1.5,.5,17],[2,.5,14],[2.5,.5,11],[3,.5,8],[3.5,.5,11],[4,1,12],[5,1,15],[6,2,12,"~"]]},
-  {name:"Bend och luft", key:"moll", scale:"moll", prog:[[0,"m",4],[8,"",4]],
-   desc:"Två bendar med plats runt om. Bendens målton ska stämma: spela den först rent två band upp, benda sedan tills det låter likadant.",
+  {name:tr("Bend och luft","Bends and space"), key:"moll", scale:"moll", prog:[[0,"m",4],[8,"",4]],
+   desc:tr("Två bendar med plats runt om. Bendens målton ska stämma: spela den först rent två band upp, benda sedan tills det låter likadant.","Two bends with room around them. The bend has to reach its pitch: first play the target note two frets up, then bend until it sounds the same."),
    notes:[[0,1.5,12,"b"],[1.5,.5,10],[2,.5,7],[2.5,.5,5],[3,1,7],[4,1,12,"b"],[5,.5,10],[5.5,.5,7],[6,2,12,"~"]]},
-  {name:"Doriskt ljus", key:"dorisk", scale:"hela", prog:[[0,"m7",4],[5,"7",4]],
-   desc:"Ett enda byte skiljer dorisk från vanlig moll: den höjda sexan. Den är tersen i fjärde stegets durackord, så frasen landar där.",
+  {name:tr("Doriskt ljus","Dorian light"), key:"dorisk", scale:"hela", prog:[[0,"m7",4],[5,"7",4]],
+   desc:tr("Ett enda byte skiljer dorisk från vanlig moll: den höjda sexan. Den är tersen i fjärde stegets durackord, så frasen landar där.","A single note separates Dorian from natural minor: the raised sixth. It is the third of the major four chord, so that is where the phrase lands."),
    notes:[[0,.5,10],[.5,.5,12],[1,1,15],[2,.5,14],[2.5,.5,12],[3,1,10],[4,1,9],[5,.5,10],[5.5,.5,12],[6,2,9,"~"]]},
-  {name:"Bluesgrepp i tersen", key:"dur", scale:"blues", prog:[[0,"7",4],[5,"7",4]],
-   desc:"Lilla tersen glider upp i stora: det är blues i två toner. I andra takten är lilla tersen plötsligt rätt, eftersom den är septiman i fjärde stegets ackord.",
+  {name:tr("Bluesgrepp i tersen","Blues in the third"), key:"dur", scale:"blues", prog:[[0,"7",4],[5,"7",4]],
+   desc:tr("Lilla tersen glider upp i stora: det är blues i två toner. I andra takten är lilla tersen plötsligt rätt, eftersom den är septiman i fjärde stegets ackord.","The minor third slides up into the major one: that is the blues in two notes. In the second bar the minor third is suddenly right, because it is the seventh of the four chord."),
    notes:[[0,.25,3],[.25,.75,4,"h"],[1,.5,7],[1.5,.5,10],[2,1,12],[3,.5,10],[3.5,.5,7],[4,.5,12],[4.5,.5,10],[5,.5,7],[5.5,.25,6,"p"],[5.75,.25,5,"p"],[6,2,3,"~"]]},
-  {name:"Countrylinje", key:"dur", scale:"dur", prog:[[0,"",4],[7,"",4]],
-   desc:"Durpentatonik upp och ner, med lilla tersen som språngbräda. Landar på tersen i femte steget, som är tonartens ledton.",
+  {name:tr("Countrylinje","Country line"), key:"dur", scale:"dur", prog:[[0,"",4],[7,"",4]],
+   desc:tr("Durpentatonik upp och ner, med lilla tersen som språngbräda. Landar på tersen i femte steget, som är tonartens ledton.","Major pentatonic up and down, with the minor third as a springboard. Lands on the third of the five chord, which is the leading tone of the key."),
    notes:[[0,.25,3],[.25,.75,4,"h"],[1,.5,7],[1.5,.5,9],[2,.5,12],[2.5,.5,9],[3,.5,7],[3.5,.5,4],[4,.5,2],[4.5,.5,4],[5,.5,7],[5.5,.5,9],[6,2,11,"~"]]},
-  {name:"ii–V–I med ledtoner", key:"dur", scale:"hela", prog:[[2,"m7",4],[7,"7",4],[0,"maj7",4]],
-   desc:"Jazzens grundmening. Septiman i ett ackord faller ett halvt steg till tersen i nästa. Den sänkta sexan strax före upplösningen är krydda från moll.",
+  {name:tr("ii–V–I med ledtoner","ii–V–I with guide tones"), key:"dur", scale:"hela", prog:[[2,"m7",4],[7,"7",4],[0,"maj7",4]],
+   desc:tr("Jazzens grundmening. Septiman i ett ackord faller ett halvt steg till tersen i nästa. Den sänkta sexan strax före upplösningen är krydda från moll.","The basic sentence of jazz. The seventh of one chord falls a half step to the third of the next. The flat sixth just before the resolution is spice from the minor key."),
    notes:[[0,.5,2],[.5,.5,5],[1,.5,9],[1.5,.5,12],[2,.5,14],[2.5,.5,12],[3,.5,9],[3.5,.5,12],[4,.5,11],[4.5,.5,7],[5,.5,9],[5.5,.5,11],[6,.5,14],[6.5,.5,12],[7,.5,8],[7.5,.5,5],[8,3,4,"~"]]}
 ];
 function phraseKey(kind){
@@ -2252,7 +2301,7 @@ function chordAt(steps,t){ let x=0; for(let i=0;i<steps.length;i++){ x+=steps[i]
 function tabSVG(line,steps){
   const len=steps.reduce((a,s)=>a+s.len,0), bw=50, L=22, top=26, sh=12, W=L+len*bw+14, H=top+5*sh+42;
   const X=t=>L+14+t*bw, Y=s=>top+(5-s)*sh, font=`font-family="Instrument Sans,sans-serif"`;
-  let g=`<svg class="tabsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Tabulatur: ${line.map(n=>`sträng ${6-n.s} band ${n.f}`).join(", ")}">`;
+  let g=`<svg class="tabsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${tr("Tabulatur","Tablature")}: ${line.map(n=>tr(`sträng ${6-n.s} band ${n.f}`,`string ${6-n.s} fret ${n.f}`)).join(", ")}">`;
   for(let s=0;s<6;s++) g+=`<line x1="${L}" y1="${Y(s)}" x2="${W-4}" y2="${Y(s)}" stroke="var(--line-strong)"/><text x="${L-7}" y="${Y(s)+3}" text-anchor="end" font-size="8.5" fill="var(--ink-soft)" ${font}>${nn(TUNINGS[state.tuning][s])}</text>`;
   let t0=0;
   steps.forEach(st=>{
@@ -2338,16 +2387,16 @@ function phraseCard(id,name,desc,line,steps,key,extra){
   const act=card.querySelector(".prog"), owner="fras-"+id;
   card.dataset.phrase=owner;
   const add=(txt,fn,attr)=>{ const b=document.createElement("button"); b.textContent=txt; if(attr) b.dataset.playbtn=attr; b.onclick=fn; act.appendChild(b); return b; };
-  add(player.owner===owner?"■ Stopp":"▶ Spela",()=>playPhrase(owner,line,steps,key),owner);
+  add(player.owner===owner?tr("■ Stopp","■ Stop"):tr("▶ Spela","▶ Play"),()=>playPhrase(owner,line,steps,key),owner);
   (extra||[]).forEach(([t,f])=>add(t,f));
-  add("💡 Varför?",()=>openWhy(steps.map(s=>({chord:s.chord,label:s.label||s.chord.name,bass:s.bass})),key));
+  add(tr("💡 Varför?","💡 Why?"),()=>openWhy(steps.map(s=>({chord:s.chord,label:s.label||s.chord.name,bass:s.bass})),key));
   return card;
 }
 function renderPhrases(){
   const box=el("library");
   const head=document.createElement("div"); head.className="wide"; head.style.marginBottom="12px";
-  head.innerHTML=`<div class="pills" role="group" aria-label="Frasens tempo">${[[.5,"Halv fart"],[.75,"¾ fart"],[1,"Full fart"]].map(([r,l])=>`<button class="pill small" data-r="${r}" aria-pressed="${phraseRate===r}">${l}</button>`).join("")}</div>`+
-    `<p class="hint">Siffrorna under tabben är intervall mot ackordet; röda är ackordtoner. h = hammer-on, p = pull-off, 8b10 = benda upp till tonen två band högre, ~ = vibrato. Slå på slingan och börja i halv fart.</p>`;
+  head.innerHTML=`<div class="pills" role="group" aria-label="${tr("Frasens tempo","Phrase tempo")}">${[[.5,tr("Halv fart","Half speed")],[.75,tr("¾ fart","¾ speed")],[1,tr("Full fart","Full speed")]].map(([r,l])=>`<button class="pill small" data-r="${r}" aria-pressed="${phraseRate===r}">${l}</button>`).join("")}</div>`+
+    `<p class="hint">${tr("Siffrorna under tabben är intervall mot ackordet; röda är ackordtoner. h = hammer-on, p = pull-off, 8b10 = benda upp till tonen två band högre, ~ = vibrato. Slå på slingan och börja i halv fart.","The numbers below the tab are intervals against the chord; red ones are chord tones. h = hammer-on, p = pull-off, 8b10 = bend up to the note two frets higher, ~ = vibrato. Turn on the loop and start at half speed.")}</p>`;
   head.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{ stopPlayback(); phraseRate=+b.dataset.r; renderLibrary(); });
   box.appendChild(head);
   const es=state.progBuilder.chords;
@@ -2355,12 +2404,12 @@ function renderPhrases(){
     const steps=es.map(x=>({chord:x.chord,label:entryLabel(x),bass:x.bass??undefined,len:state.beatsPerChord})), key={root:state.root,mode:state.mode};
     const line=placeNotes(makeLine(steps,key,lineSeed),0,neckBox(key,TUNINGS[state.tuning]));
     if(line){
-      const c=phraseCard("egen","Över din följd i Bygg","En melodi som landar på en målton vid varje byte och går stegvis däremellan. Använd den som stomme: ta bort toner, ändra rytmen, lägg till bendar.",line,steps,key,[["🎲 Ny fras",()=>{ stopPlayback(); lineSeed++; renderLibrary(); }]]);
+      const c=phraseCard("egen",tr("Över din följd i Bygg","Over your progression in Build"),tr("En melodi som landar på en målton vid varje byte och går stegvis däremellan. Använd den som stomme: ta bort toner, ändra rytmen, lägg till bendar.","A melody that lands on a target note at every change and moves by step in between. Use it as a skeleton: remove notes, change the rhythm, add bends."),line,steps,key,[[tr("🎲 Ny fras","🎲 New phrase"),()=>{ stopPlayback(); lineSeed++; renderLibrary(); }]]);
       c.classList.add("wide"); box.appendChild(c);
     }
   }else{
     const d=document.createElement("div"); d.className="empty wide"; d.style.marginBottom="12px";
-    d.innerHTML="Bygg en följd med minst två ackord i fliken <b>Bygg</b>, så skapas en solofras över den här.";
+    d.innerHTML=tr("Bygg en följd med minst två ackord i fliken <b>Bygg</b>, så skapas en solofras över den här.","Make a progression of at least two chords in the <b>Build</b> tab, and a solo phrase over it appears here.");
     box.appendChild(d);
   }
   PHRASES.forEach((p,i)=>{
@@ -2374,7 +2423,7 @@ function renderPhrases(){
    explainChord() placerar ackordet i tonarten (key={root,mode}): tonartsegen funktion, dominant mot nästa ackord, blues-
    septima, tritonussubstitut, lån från parallelltonarten eller kromatik. explainMove() beskriver bytet: gemensamma toner,
    halvtonssteg och grundtonens rörelse. Allt räknas ut ur tonerna – ingen text är knuten till en viss följd. */
-const FN={T:"hemma",S:"på väg",D:"spänning",X:"färg"};
+const FN=tr({T:"hemma",S:"på väg",D:"spänning",X:"färg"},{T:"home",S:"moving",D:"tension",X:"colour"});
 function keyScale(key){ return MODES[key.mode].map(i=>(key.root+i)%12); }
 function explainChord(ch,key,next){
   const rel=mod12(ch.root-key.root), sc=keyScale(key), pcs=ch.iv.map(i=>(ch.root+i)%12);
@@ -2385,62 +2434,62 @@ function explainChord(ch,key,next){
   const nextIs=pc=>!!next && next.root===pc;
   let f,txt;
   if(rel===7 && has(4)){
-    f="D"; txt=`Femte steget, tonartens starkaste spänning. Tersen ${nm((ch.root+4)%12)} ligger ett halvt steg under grundtonen och vill dit.`;
-    if(minorKey && outside.includes((ch.root+4)%12)) txt+=" I ren moll är den tonen sänkt; den höjs just för att dra hemåt (harmonisk moll).";
+    f="D"; txt=tr(`Femte steget, tonartens starkaste spänning. Tersen ${nm((ch.root+4)%12)} ligger ett halvt steg under grundtonen och vill dit.`,`The five chord, the strongest tension in the key. Its third, ${nm((ch.root+4)%12)}, sits a half step below the root of the key and wants to go there.`);
+    if(minorKey && outside.includes((ch.root+4)%12)) txt+=tr(" I ren moll är den tonen sänkt; den höjs just för att dra hemåt (harmonisk moll)."," In natural minor that note is lower; it is raised precisely to pull towards home (harmonic minor).");
   }else if(dom && outside.length && rel===0 && (!next || next.iv.includes(10) || !nextIs(target))){
-    f="T"; txt=`Hemackordet i blues. Septiman ${nm((ch.root+10)%12)} gör det rått och öppet, men det är fortfarande hemma och behöver inte lösas upp.`;
+    f="T"; txt=tr(`Hemackordet i blues. Septiman ${nm((ch.root+10)%12)} gör det rått och öppet, men det är fortfarande hemma och behöver inte lösas upp.`,`The home chord in blues. The seventh, ${nm((ch.root+10)%12)}, makes it raw and open, but it is still home and does not need to resolve.`);
   }else if(dom && nextIs(target) && rel!==7){
-    f="D"; txt=`Sekundärdominant: ett femte steg lånat från ${next.name}, som om ${next.name} var hemma för ett ögonblick. Tersen ${nm((ch.root+4)%12)} leder upp ett halvt steg till ${chordPcName(next,target)}.`;
+    f="D"; txt=tr(`Sekundärdominant: ett femte steg lånat från ${next.name}, som om ${next.name} var hemma för ett ögonblick. Tersen ${nm((ch.root+4)%12)} leder upp ett halvt steg till ${chordPcName(next,target)}.`,`Secondary dominant: the five chord of ${next.name}, as if ${next.name} were home for a moment. The third, ${nm((ch.root+4)%12)}, leads up a half step to ${chordPcName(next,target)}.`);
   }else if(dom && nextIs(mod12(ch.root-1))){
-    f="D"; txt=`Tritonussubstitut: delar ters och septima med den vanliga dominanten till ${next.name}, men basen glider ner ett halvt steg i stället.`;
+    f="D"; txt=tr(`Tritonussubstitut: delar ters och septima med den vanliga dominanten till ${next.name}, men basen glider ner ett halvt steg i stället.`,`Tritone substitution: shares its third and seventh with the usual dominant of ${next.name}, but the bass slides down a half step instead.`);
   }else if(outside.length && dom && rel===5){
-    f="S"; txt=`Fjärde steget med bluesfärg. Septiman ${nm((ch.root+10)%12)} är tonartens lilla ters, bluesens viktigaste ton.`;
+    f="S"; txt=tr(`Fjärde steget med bluesfärg. Septiman ${nm((ch.root+10)%12)} är tonartens lilla ters, bluesens viktigaste ton.`,`The four chord with a blues colour. The seventh, ${nm((ch.root+10)%12)}, is the minor third of the key, the most important note in blues.`);
   }else if(!outside.length){
-    if(dim){ f="D"; txt=rel===11?`Ledtonsackordet: nästan samma toner som femte steget med septima. Vill till hemackordet.`:`Förminskat och instabilt. Används nästan alltid på väg mot femte steget.`; }
-    else if(has(8)){ f="D"; txt="Överstigande: två stora terser ovanpå varandra. Svävar utan fäste och vill vidare."; }
-    else if(deg===0){ f="T"; txt="Hemackordet. Här är det vila; andra ackord hörs i förhållande till det här."; }
-    else if(deg===3){ f="S"; txt="Fjärde steget: en bit hemifrån utan att skava. Går lika gärna till femte steget som tillbaka hem."; }
-    else if(deg===1){ f="S"; txt="Andra steget: samma uppgift som fjärde steget, och delar två toner med det. Det klassiska ackordet före femte steget."; }
-    else if(deg===4 && third==null){ f="D"; txt=has(5)||has(2)?"Femte steget utan ters. Dragningen hemåt finns, men hålls tillbaka tills sus-tonen faller till tersen.":"Femte steget som kvintackord. Utan ters är det varken dur eller moll, så dragningen hemåt kommer mest från grundtonen."; }
-    else if(deg===4){ f="D"; txt="Femte steget med mollters: en mild dominant. Utan ledton drar det bara svagt hemåt."; }
-    else if(deg===5){ f="T"; txt=minorKey?"Sjätte steget: delar två toner med hemackordet och känns som en ljusare variant av hemma.":"Sjätte steget: parallellmollen. Delar två toner med hemackordet, samma hem i mörkare ljus."; }
-    else if(deg===2){ f="T"; txt=minorKey?"Tredje steget: parallelldurens hemackord. Lyser upp utan att lämna tonarten.":"Tredje steget: delar två toner med hemackordet men är svävande. Ofta en genomgång till sjätte eller fjärde steget."; }
-    else if(rel===11){ f="D"; txt="Sjunde steget, ett halvt steg under hemma. Lutar uppåt mot hemackordet."; }
-    else{ f="S"; txt="Sjunde steget, en hel ton under hemma. Leder upp till hemackordet utan ledton: rockens och folkmusikens kadens."; }
+    if(dim){ f="D"; txt=rel===11?tr(`Ledtonsackordet: nästan samma toner som femte steget med septima. Vill till hemackordet.`,`The leading-tone chord: almost the same notes as the five chord with a seventh. Wants to go to the home chord.`):tr(`Förminskat och instabilt. Används nästan alltid på väg mot femte steget.`,`Diminished and unstable. Nearly always used on the way to the five chord.`); }
+    else if(has(8)){ f="D"; txt=tr("Överstigande: två stora terser ovanpå varandra. Svävar utan fäste och vill vidare.","Augmented: two major thirds stacked on each other. Floats without a footing and wants to move on."); }
+    else if(deg===0){ f="T"; txt=tr("Hemackordet. Här är det vila; andra ackord hörs i förhållande till det här.","The home chord. This is rest; every other chord is heard in relation to it."); }
+    else if(deg===3){ f="S"; txt=tr("Fjärde steget: en bit hemifrån utan att skava. Går lika gärna till femte steget som tillbaka hem.","The four chord: a little way from home without any friction. As happy to go to the five chord as back home."); }
+    else if(deg===1){ f="S"; txt=tr("Andra steget: samma uppgift som fjärde steget, och delar två toner med det. Det klassiska ackordet före femte steget.","The two chord: does the same job as the four chord and shares two notes with it. The classic chord before the five chord."); }
+    else if(deg===4 && third==null){ f="D"; txt=has(5)||has(2)?tr("Femte steget utan ters. Dragningen hemåt finns, men hålls tillbaka tills sus-tonen faller till tersen.","The five chord without a third. The pull towards home is there, but held back until the sus note falls to the third."):tr("Femte steget som kvintackord. Utan ters är det varken dur eller moll, så dragningen hemåt kommer mest från grundtonen.","The five chord as a power chord. Without a third it is neither major nor minor, so the pull towards home comes mostly from the root."); }
+    else if(deg===4){ f="D"; txt=tr("Femte steget med mollters: en mild dominant. Utan ledton drar det bara svagt hemåt.","The five chord with a minor third: a mild dominant. Without a leading tone it pulls only weakly towards home."); }
+    else if(deg===5){ f="T"; txt=minorKey?tr("Sjätte steget: delar två toner med hemackordet och känns som en ljusare variant av hemma.","The six chord: shares two notes with the home chord and feels like a brighter version of home."):tr("Sjätte steget: parallellmollen. Delar två toner med hemackordet, samma hem i mörkare ljus.","The six chord: the relative minor. Shares two notes with the home chord, the same home in a darker light."); }
+    else if(deg===2){ f="T"; txt=minorKey?tr("Tredje steget: parallelldurens hemackord. Lyser upp utan att lämna tonarten.","The three chord: home chord of the relative major. Brightens things up without leaving the key."):tr("Tredje steget: delar två toner med hemackordet men är svävande. Ofta en genomgång till sjätte eller fjärde steget.","The three chord: shares two notes with the home chord but hovers. Often a passing chord to the six or the four chord."); }
+    else if(rel===11){ f="D"; txt=tr("Sjunde steget, ett halvt steg under hemma. Lutar uppåt mot hemackordet.","The seven chord, a half step below home. Leans up towards the home chord."); }
+    else{ f="S"; txt=tr("Sjunde steget, en hel ton under hemma. Leder upp till hemackordet utan ledton: rockens och folkmusikens kadens.","The seven chord, a whole step below home. Leads up to the home chord without a leading tone: the cadence of rock and folk music."); }
   }else{
     const par=minorKey?"Dur (jonisk)":"Moll (eolisk)", psc=MODES[par].map(i=>(key.root+i)%12);
-    if(pcs.every(pc=>psc.includes(pc))){ f="X"; txt=`Lånat från ${spell(key.root,keyLetter(key.root,par))}-${minorKey?"dur":"moll"}. Samma hemton men en annan stämning, därför låter det överraskande men inte fel.`; }
-    else if(dom && sc.includes(target)){ f="D"; txt=`Dominant som pekar mot ${tName()}. Går följden någon annanstans blir det en överraskning.`; }
-    else{ f="X"; txt="Kromatiskt ackord utanför tonarten. Håller ihop genom att tonerna rör sig i små steg från grannarna."; }
+    if(pcs.every(pc=>psc.includes(pc))){ f="X"; txt=tr(`Lånat från ${keyName(key.root,par)}. Samma hemton men en annan stämning, därför låter det överraskande men inte fel.`,`Borrowed from ${keyName(key.root,par)}. Same home note but a different mood, so it sounds surprising but not wrong.`); }
+    else if(dom && sc.includes(target)){ f="D"; txt=tr(`Dominant som pekar mot ${tName()}. Går följden någon annanstans blir det en överraskning.`,`A dominant that points to ${tName()}. If the progression goes somewhere else, it comes as a surprise.`); }
+    else{ f="X"; txt=tr("Kromatiskt ackord utanför tonarten. Håller ihop genom att tonerna rör sig i små steg från grannarna.","A chromatic chord outside the key. It holds together because its notes move in small steps from its neighbours."); }
   }
   // solo: vilka skaltoner som ska bytas medan ackordet klingar
   const swaps=outside.map(pc=>{
     const L=(ch.letter+IV_STEP[mod12(pc-ch.root)])%7, old=sc.find(x=>[1,11].includes(mod12(x-pc)) && !pcs.includes(x) && relLetter(x-key.root,key)===L);
-    return old!=null?`byt ${nk(old,key)} mot ${nm(pc)}`:`lägg till ${nm(pc)}`;
+    return old!=null?tr(`byt ${nk(old,key)} mot ${nm(pc)}`,`play ${nm(pc)} instead of ${nk(old,key)}`):tr(`lägg till ${nm(pc)}`,`add ${nm(pc)}`);
   });
-  const aim=aimPcs(ch).map(nm).join(" och ");
-  const solo=`Solo: ${swaps.length?`utgå från tonartens skala men ${swaps.join(" och ")} medan ackordet klingar`:"hela tonartens skala passar"}. Landa på ${aim}.`;
+  const and=tr(" och "," and "), aim=aimPcs(ch).map(nm).join(and);
+  const solo=`Solo: ${swaps.length?tr(`utgå från tonartens skala men ${swaps.join(and)} medan ackordet klingar`,`start from the scale of the key, but ${swaps.join(and)} while the chord rings`):tr("hela tonartens skala passar","the whole scale of the key fits")}. ${tr("Landa på","Land on")} ${aim}.`;
   return {f,txt,solo,outside,third};
 }
 function explainMove(a,b){
-  if(a.root===b.root && a.sfx===b.sfx) return "Samma ackord igen.";
+  if(a.root===b.root && a.sfx===b.sfx) return tr("Samma ackord igen.","The same chord again.");
   const pa=a.iv.map(i=>(a.root+i)%12), pb=b.iv.map(i=>(b.root+i)%12);
   const keep=pa.filter(x=>pb.includes(x)).map(x=>chordPcName(b,x));
   const half=[];
   pa.filter(x=>!pb.includes(x)).forEach(x=>{ const y=pb.find(y=>!pa.includes(y) && [1,11].includes(mod12(y-x))); if(y!=null) half.push(`${chordPcName(a,x)}→${chordPcName(b,y)}`); });
-  const mv={5:"Grundtonen går upp en kvart, den starkaste rörelsen som finns.",7:"Grundtonen går upp en kvint, åt det öppna hållet.",2:"Grundtonen går upp ett helt steg.",10:"Grundtonen går ner ett helt steg.",
-    1:"Grundtonen går upp ett halvt steg.",11:"Grundtonen glider ner ett halvt steg.",9:"Grundtonen går ner en liten ters: mjukt byte.",8:"Grundtonen går ner en stor ters: mjukt byte.",3:"Grundtonen går upp en liten ters.",4:"Grundtonen går upp en stor ters.",6:"Grundtonen hoppar en tritonus, så långt bort det går.",0:"Samma grundton, ny färg."}[mod12(b.root-a.root)];
-  return `${mv} ${keep.length?`Ligger kvar: ${keep.join(" ")}.`:"Inga gemensamma toner."}${half.length?` Halvtonssteg: ${half.join(", ")}.`:""}`;
+  const mv={5:tr("Grundtonen går upp en kvart, den starkaste rörelsen som finns.","The root goes up a fourth, the strongest movement there is."),7:tr("Grundtonen går upp en kvint, åt det öppna hållet.","The root goes up a fifth, in the open direction."),2:tr("Grundtonen går upp ett helt steg.","The root goes up a whole step."),10:tr("Grundtonen går ner ett helt steg.","The root goes down a whole step."),
+    1:tr("Grundtonen går upp ett halvt steg.","The root goes up a half step."),11:tr("Grundtonen glider ner ett halvt steg.","The root slides down a half step."),9:tr("Grundtonen går ner en liten ters: mjukt byte.","The root goes down a minor third: a soft change."),8:tr("Grundtonen går ner en stor ters: mjukt byte.","The root goes down a major third: a soft change."),3:tr("Grundtonen går upp en liten ters.","The root goes up a minor third."),4:tr("Grundtonen går upp en stor ters.","The root goes up a major third."),6:tr("Grundtonen hoppar en tritonus, så långt bort det går.","The root jumps a tritone, as far away as it gets."),0:tr("Samma grundton, ny färg.","Same root, new colour.")}[mod12(b.root-a.root)];
+  return `${mv} ${keep.length?`${tr("Ligger kvar","Common notes")}: ${keep.join(" ")}.`:tr("Inga gemensamma toner.","No common notes.")}${half.length?` ${tr("Halvtonssteg","Half steps")}: ${half.join(", ")}.`:""}`;
 }
 const fnTag=f=>`<span class="fn ${f}">${FN[f]}</span>`;
 function openWhy(items,key){
   const its=items.filter((x,i)=>x.chord && !(i && items[i-1].chord && items[i-1].chord.root===x.chord.root && items[i-1].chord.sfx===x.chord.sfx));
-  el("whyBody").innerHTML=(key?`<p class="hint">Sett från ${keyName(key.root,key.mode)}. En följd lever på att den lämnar <b>hemma</b>, är <b>på väg</b>, bygger <b>spänning</b> och landar igen.</p>`:
-      `<p class="hint">Den här följden sparades innan appen började minnas tonarten. Därför visas bara vad som händer i bytena.</p>`)+
+  el("whyBody").innerHTML=(key?tr(`<p class="hint">Sett från ${keyName(key.root,key.mode)}. En följd lever på att den lämnar <b>hemma</b>, är <b>på väg</b>, bygger <b>spänning</b> och landar igen.</p>`,`<p class="hint">Seen from ${keyName(key.root,key.mode)}. A progression lives by leaving <b>home</b>, <b>moving</b>, building <b>tension</b> and landing again.</p>`):
+      tr(`<p class="hint">Den här följden sparades innan appen började minnas tonarten. Därför visas bara vad som händer i bytena.</p>`,`<p class="hint">This progression was saved before the app started to remember the key, so only what happens in the changes is shown.</p>`))+
     its.map((x,i)=>{
       const nx=its[i+1]||(its.length>1?its[0]:null), w=key?explainChord(x.chord,key,nx&&nx.chord):null;
       return `<div class="whyitem"><h3>${x.label}${key?`<span>${romanIn(x.chord,key)}</span> ${fnTag(w.f)}`:""}</h3>${w?`<p>${w.txt}</p><p>${w.solo}</p>`:""}`+
-        (nx?`<p class="mv">→ ${nx.label}${i===its.length-1?" (från början)":""}: ${explainMove(x.chord,nx.chord)}</p>`:"")+`</div>`;
+        (nx?`<p class="mv">→ ${nx.label}${i===its.length-1?tr(" (från början)"," (from the top)"):""}: ${explainMove(x.chord,nx.chord)}</p>`:"")+`</div>`;
     }).join("");
   el("whySheet").showModal(); el("whySheet").scrollTop=0;
 }
@@ -2453,15 +2502,15 @@ function renderWhyChord(){
   const ch=state.chord; if(!ch) return;
   const w=explainChord(ch,state);
   el("whyChordBody").innerHTML=`<div class="whyitem"><h3>${ch.name}<span>${romanIn(ch,state)}</span> ${fnTag(w.f)}</h3><p>${w.txt}</p><p>${w.solo}</p>`+
-    `<p class="mv">Byggt av ${ch.iv.map(i=>`${chordPcName(ch,(ch.root+i)%12)} (${ivName(ch,(ch.root+i)%12)})`).join(", ")}.</p></div>`;
+    `<p class="mv">${tr("Byggt av","Built from")} ${ch.iv.map(i=>`${chordPcName(ch,(ch.root+i)%12)} (${ivName(ch,(ch.root+i)%12)})`).join(", ")}.</p></div>`;
 }
 function renderKeyTheory(){
   const sc=MODES[state.mode], steps=sc.map((x,i)=>((sc[i+1]??12)-x)).map(x=>({1:"½",2:"1",3:"1½"})[x]).join(" – ");
   const rows=[0,1,2,3,4,5,6].map(d=>CHORDS.find(c=>c.deg===d&&c.fam==="treklang")).filter(Boolean);
-  el("keyTheory").innerHTML=`<p style="margin:10px 0 0;font-size:13.5px">${keyName()} är sju toner med avstånden ${steps} (hela och halva steg). Varje ackord är varannan ton i skalan, räknat från sitt eget steg. Därför blir vissa ackord dur och andra moll.</p>`+
-    `<table class="theory"><tr><th>Steg</th><th>Ackord</th><th>Toner</th><th>Roll</th></tr>`+
+  el("keyTheory").innerHTML=`<p style="margin:10px 0 0;font-size:13.5px">${tr(`${keyName()} är sju toner med avstånden ${steps} (hela och halva steg). Varje ackord är varannan ton i skalan, räknat från sitt eget steg. Därför blir vissa ackord dur och andra moll.`,`${keyName()} is seven notes, ${steps} apart (whole and half steps). Each chord is every other note of the scale, counted from its own degree. That is why some chords turn out major and others minor.`)}</p>`+
+    `<table class="theory"><tr>${tr(["Steg","Ackord","Toner","Roll"],["Degree","Chord","Notes","Role"]).map(x=>`<th>${x}</th>`).join("")}</tr>`+
     rows.map(c=>`<tr><td>${c.degRoman}</td><td>${c.name}</td><td>${c.iv.map(i=>chordPcName(c,(c.root+i)%12)).join(" ")}</td><td>${fnTag(explainChord(c,state).f)}</td></tr>`).join("")+`</table>`+
-    `<p class="hint">Hemma = vila, på väg = lämnar hemmet, spänning = vill tillbaka. Tryck på ett ackord nedan för att se varför det funkar.</p>`;
+    `<p class="hint">${tr("Hemma = vila, på väg = lämnar hemmet, spänning = vill tillbaka. Tryck på ett ackord nedan för att se varför det funkar.","Home = rest, moving = leaving home, tension = wants to go back. Tap a chord below to see why it works.")}</p>`;
 }
 
 /* ---------- Ackordkarta ----------
@@ -2521,10 +2570,10 @@ function renderMap(){
   const last=entries.length?entries[entries.length-1].chord:null;
   const role=last?mapRole(last,map):null;
   const ok=mapSuggest(role);
-  const parName=map.parMode.startsWith("Dur")?"dur":"moll";
-  [["sec","Sekundärdominanter","↓ till ackordet under"],
-   ["main","Huvudackord","↻ fritt · börja på I"],
-   ["bor","Lånat från "+parName,"⇅ via I, IV, V"]].forEach(([kind,title,rule])=>{
+  const parName=map.parMode.startsWith("Dur")?tr("dur","major"):tr("moll","minor");
+  [["sec",tr("Sekundärdominanter","Secondary dominants"),tr("↓ till ackordet under","↓ to the chord below")],
+   ["main",tr("Huvudackord","Main chords"),tr("↻ fritt · börja på I","↻ free · start on I")],
+   ["bor",tr("Lånat från ","Borrowed from ")+parName,"⇅ via I, IV, V"]].forEach(([kind,title,rule])=>{
     const head=document.createElement("div");
     head.className="maphead";
     head.innerHTML=`<b>${title}</b> · ${rule}`;
@@ -2539,7 +2588,7 @@ function renderMap(){
       if(ok) b.classList.add(ok(kind,d)?"next":"dim");
       else if(kind==="main" && d===0 && !last) b.classList.add("start");
       b.innerHTML=`<span class="mr">${label}</span><span class="mn">${c.rootName}</span><span class="mq">${c.sfx||"&nbsp;"}</span>`;
-      b.setAttribute("aria-label",`${c.name}, ${label}. Lägg till i ackordföljden`);
+      b.setAttribute("aria-label",tr(`${c.name}, ${label}. Lägg till i ackordföljden`,`${c.name}, ${label}. Add to the progression`));
       b.onclick=()=>{
         builderEdit(es=>es.push({chord:c,bass:null,idx:0}));
         const v=entryVoicing(state.progBuilder.chords[state.progBuilder.chords.length-1]);
@@ -2550,12 +2599,12 @@ function renderMap(){
     box.appendChild(row);
   });
   let hint;
-  if(!last) hint="Tryck på ett ackord för att börja – följden samlas i brickan längst ner. Byter du tonart följer följden med.";
-  else if(!role) hint=`${last.name} ligger utanför kartan – fortsätt var som helst.`;
-  else if(role.kind==="sec") hint=`${last.name} (${map.sec[role.deg].label}) vill lösas upp till ${map.main[role.deg].name}.`;
-  else if(role.kind==="bor") hint=`Från lånade ${last.name}: tillbaka till I, IV eller V – eller vidare till ett annat lånat ackord.`;
-  else hint=`Från ${last.name}: vilket huvudackord eller vilken sekundärdominant som helst`+
-    (MAP_HUBS.includes(role.deg)?" – eller ett lånat ackord.":". Lånade ackord nås från I, IV och V.");
+  if(!last) hint=tr("Tryck på ett ackord för att börja – följden samlas i brickan längst ner. Byter du tonart följer följden med.","Tap a chord to begin – the progression collects in the tray at the bottom. If you change key, it comes along.");
+  else if(!role) hint=tr(`${last.name} ligger utanför kartan – fortsätt var som helst.`,`${last.name} is outside the map – continue anywhere.`);
+  else if(role.kind==="sec") hint=tr(`${last.name} (${map.sec[role.deg].label}) vill lösas upp till ${map.main[role.deg].name}.`,`${last.name} (${map.sec[role.deg].label}) wants to resolve to ${map.main[role.deg].name}.`);
+  else if(role.kind==="bor") hint=tr(`Från lånade ${last.name}: tillbaka till I, IV eller V – eller vidare till ett annat lånat ackord.`,`From borrowed ${last.name}: back to I, IV or V – or on to another borrowed chord.`);
+  else hint=tr(`Från ${last.name}: vilket huvudackord eller vilken sekundärdominant som helst`,`From ${last.name}: any main chord or secondary dominant`)+
+    (MAP_HUBS.includes(role.deg)?tr(" – eller ett lånat ackord."," – or a borrowed chord."):tr(". Lånade ackord nås från I, IV och V.",". Borrowed chords are reached from I, IV and V."));
   el("mapHint").textContent=hint;
 }
 function renderBassRow(){
@@ -2572,8 +2621,8 @@ function renderBassRow(){
     b.onclick=()=>{ state.slashBass=pc===ch.root?null:pc; renderVoicings(); };
     box.appendChild(b);
   };
-  opt(ch.root,"Bas: "+ch.rootName+" (grundton)");
-  for(const pc of tones) if(pc!==ch.root) opt(pc,"Bas: "+chordPcName(ch,pc));
+  opt(ch.root,tr("Bas: ","Bass: ")+ch.rootName+tr(" (grundton)"," (root)"));
+  for(const pc of tones) if(pc!==ch.root) opt(pc,tr("Bas: ","Bass: ")+chordPcName(ch,pc));
 }
 /* ---------- Grepp: ackordval ----------
    Rad 1: tonartens sju skalsteg (treklangen som namn). Rad 2: alla varianter på valt skalsteg.
@@ -2616,22 +2665,22 @@ function renderGreppChords(){
 
 /* ---------- Grepp: kort grupperade efter läge ---------- */
 const VOICING_GROUPS=[
-  ["Första läget","band 0–4",v=>v.minF<=4],
-  ["Mellanläge","band 5–9",v=>v.minF>=5 && v.minF<=9],
-  ["Högt läge","band 10 och uppåt",v=>v.minF>=10]
+  [tr("Första läget","First position"),tr("band 0–4","frets 0–4"),v=>v.minF<=4],
+  [tr("Mellanläge","Middle position"),tr("band 5–9","frets 5–9"),v=>v.minF>=5 && v.minF<=9],
+  [tr("Högt läge","High position"),tr("band 10 och uppåt","fret 10 and up"),v=>v.minF>=10]
 ];
 const PER_GROUP=6, PER_GROUP_OPEN=24;
 function voicingCard(v,ch){
   const card=document.createElement("button");
   card.className="card";
   const bassLbl=v.rootInBass?"":"/"+chordPcName(ch,v.bass);
-  const posLbl=v.minF===0?"öppet läge":"läge "+v.minF;
+  const posLbl=v.minF===0?tr("öppet läge","open position"):tr("läge ","position ")+v.minF;
   const tags=[];
-  if(v.opens) tags.push(`<span class="tag open">${v.opens} öppna</span>`);
-  if(v.barreWidth>2) tags.push(`<span class="tag">barré</span>`);
+  if(v.opens) tags.push(`<span class="tag open">${v.opens} ${tr("öppna","open")}</span>`);
+  if(v.barreWidth>2) tags.push(`<span class="tag">${tr("barré","barre")}</span>`);
   card.innerHTML=
     `<div class="cname">${ch.name}${bassLbl}</div>`+
-    `<div class="cmeta">${posLbl} · ${v.fretted} finger${v.fretted===1?"":"rar"}</div>`+
+    `<div class="cmeta">${posLbl} · ${v.fretted} ${tr("finger"+(v.fretted===1?"":"rar"),"finger"+(v.fretted===1?"":"s"))}</div>`+
     diagram(v,undefined,ch,state.showScale)+
     `<div class="tags">${tags.join("")}</div>`;
   card.onclick=()=>playNotes(v.notes);
@@ -2654,7 +2703,7 @@ function voicingGroups(list,ch,prefix){
     if(vs.length>PER_GROUP){
       const more=document.createElement("button");
       more.className="vmore";
-      more.textContent=open?"Visa färre":`Visa fler (${Math.min(vs.length,PER_GROUP_OPEN)-PER_GROUP})`;
+      more.textContent=open?tr("Visa färre","Show fewer"):`${tr("Visa fler","Show more")} (${Math.min(vs.length,PER_GROUP_OPEN)-PER_GROUP})`;
       more.onclick=()=>{ if(open) state.greppMore.delete(key); else state.greppMore.add(key); renderVoicings(); };
       frag.appendChild(more);
     }
@@ -2670,27 +2719,27 @@ function renderVoicings(){
   renderTriads();
   renderWhyChord();
   const titleBassLbl=ch&&state.slashBass!=null?"/"+chordPcName(ch,state.slashBass):"";
-  el("voicingTitle").textContent=ch?`Grepp för ${ch.name}${titleBassLbl}`:"Grepp";
+  el("voicingTitle").textContent=ch?tr("Grepp för","Shapes for")+` ${ch.name}${titleBassLbl}`:tr("Grepp","Shapes");
   const box=el("voicings"), no=el("noRes");
   box.innerHTML=""; no.innerHTML="";
   el("voicingCount").textContent="";
   if(!ch) return;
   const list=findVoicings(ch,{...state,limit:600});
   if(!list.length){
-    no.innerHTML=`<div class="empty">Inga grepp med de här villkoren. Sänk kravet på läge, tillåt barré eller släpp kravet på öppen sträng.</div>`;
+    no.innerHTML=tr(`<div class="empty">Inga grepp med de här villkoren. Sänk kravet på läge, tillåt barré eller släpp kravet på öppen sträng.</div>`,`<div class="empty">No shapes match these filters. Lower the position, allow barre or drop the open string requirement.</div>`);
     return;
   }
   const forced=state.slashBass!=null;
   const main=forced?list:list.filter(v=>v.rootInBass);
   const inv=forced?[]:list.filter(v=>!v.rootInBass);
-  el("voicingCount").textContent=forced?`${main.length} grepp`:`${main.length} med ${ch.rootName} i basen`;
+  el("voicingCount").textContent=forced?tr(`${main.length} grepp`,`${main.length} shape${main.length===1?"":"s"}`):tr(`${main.length} med ${ch.rootName} i basen`,`${main.length} with ${ch.rootName} in the bass`);
   if(main.length) box.appendChild(voicingGroups(main,ch,"m"));
-  else box.innerHTML=`<div class="empty">Inga grepp med ${ch.rootName} i basen med de här filtren – se omvändningarna nedan, eller lätta på filtren.</div>`;
+  else box.innerHTML=tr(`<div class="empty">Inga grepp med ${ch.rootName} i basen med de här filtren – se omvändningarna nedan, eller lätta på filtren.</div>`,`<div class="empty">No shapes with ${ch.rootName} in the bass with these filters – see the inversions below, or loosen the filters.</div>`);
   if(inv.length){
     const det=document.createElement("details");
     det.className="invdetails";
     det.open=state.invOpen;
-    det.innerHTML=`<summary>Omvändningar<span>${inv.length} · annan ackordton i basen</span></summary>`;
+    det.innerHTML=`<summary>${tr("Omvändningar","Inversions")}<span>${inv.length} · ${tr("annan ackordton i basen","another chord tone in the bass")}</span></summary>`;
     det.ontoggle=()=>{ state.invOpen=det.open; };
     const body=document.createElement("div");
     body.appendChild(voicingGroups(inv,ch,"i"));
@@ -2811,11 +2860,11 @@ window.addEventListener("pagehide",saveState);
 
   el("fOpen").checked=state.onlyOpen;
   el("fBarre").checked=state.noBarre;
-  el("fPos").value=state.minPos; el("posLabel").textContent="band "+state.minPos;
+  el("fPos").value=state.minPos; el("posLabel").textContent=tr("band ","fret ")+state.minPos;
   el("sort").value=state.sort;
   el("fOpen").onchange=e=>{ state.onlyOpen=e.target.checked; renderVoicings(); };
   el("fBarre").onchange=e=>{ state.noBarre=e.target.checked; renderVoicings(); };
-  el("fPos").oninput=e=>{ state.minPos=+e.target.value; el("posLabel").textContent="band "+state.minPos; renderVoicings(); };
+  el("fPos").oninput=e=>{ state.minPos=+e.target.value; el("posLabel").textContent=tr("band ","fret ")+state.minPos; renderVoicings(); };
   el("sort").onchange=e=>{ state.sort=e.target.value; renderVoicings(); };
   el("fScale").checked=state.showScale;
   el("fScale").onchange=e=>{
@@ -2844,6 +2893,9 @@ window.addEventListener("pagehide",saveState);
   });
 
   el("themeToggle").onclick=cycleTheme;
+  const lb=el("langToggle"), other=tr("en","sv");
+  lb.textContent=tr("English","Svenska"); lb.lang=other; lb.setAttribute("aria-label",tr("Switch to English","Byt till svenska"));
+  lb.onclick=()=>{ saveState(); try{ localStorage.setItem(LANG_KEY,other); }catch(err){ return; } location.reload(); };
   document.querySelectorAll("#neck,.followneck svg").forEach(s=>s.addEventListener("click",ev=>neckTap(s,ev)));
   if(matchMedia("(min-width:1000px)").matches) document.querySelector(".morechords").open=el("whyChord").open=true;   // plats finns bredvid kartan
   // mellanslag spelar/stoppar på dator (utom när fokus står på något som själv använder mellanslag)
@@ -2879,11 +2931,11 @@ window.addEventListener("pagehide",saveState);
   // Greppen läses först när man trycker Spara i namnfältet, så ändringar i följden medan fältet är öppet följer med.
   const collectSave=()=>{
     const entries=state.progBuilder.chords;
-    if(entries.length<2){ flashTray("Lägg till minst två ackord innan du sparar."); return null; }
+    if(entries.length<2){ flashTray(tr("Lägg till minst två ackord innan du sparar.","Add at least two chords before you save.")); return null; }
     const out=[];
     for(const entry of entries){
       const v=entryVoicing(entry);
-      if(!v){ flashTray(`Hittade inget spelbart grepp för ${entryLabel(entry)}.`); return null; }
+      if(!v){ flashTray(tr(`Hittade inget spelbart grepp för ${entryLabel(entry)}.`,`Found no playable shape for ${entryLabel(entry)}.`)); return null; }
       out.push({name:entryLabel(entry), frets:v.frets});
     }
     return out;
@@ -2910,7 +2962,7 @@ window.addEventListener("pagehide",saveState);
     });
     saveSavedProgs(savedProgs);
     el("saveRow").hidden=true;
-    flashTray(`"${name}" sparad under Följder → Mina.`);
+    flashTray(tr(`"${name}" sparad under Följder → Mina.`,`"${name}" saved under Library → Mine.`));
     renderProgStyles(); renderLibrary();
   };
   el("saveCancel").onclick=()=>{ el("saveRow").hidden=true; };
