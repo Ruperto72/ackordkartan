@@ -309,6 +309,19 @@ select{
 .playset .bpm{min-width:58px;text-align:center;font-variant-numeric:tabular-nums}
 .playset .beats{margin-left:6px}
 .playset .loop[aria-pressed="true"],.playset .hals[aria-pressed="true"],.prog button[aria-pressed="true"],.trayactions button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.playset .short{display:none}
+@media (max-width:460px){.playset .long{display:none}.playset .short{display:inline}.playset .bpm{min-width:52px}.playset .beats{margin-left:2px}}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;margin:2px 0 4px;max-width:420px}
+.strip span{text-align:center;font-size:13px;line-height:20px;border-radius:5px;color:var(--ink);background:var(--paper)}
+.strip span.off{color:var(--line-strong)}
+.strip span.on{background:var(--brass);color:var(--paper)}
+.patlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px}
+.patbtn{font:inherit;text-align:left;background:none;color:var(--ink);border:1px solid var(--line-strong);border-radius:8px;padding:7px 10px;cursor:pointer}
+.patbtn b{display:block;font-weight:500;font-size:13.5px}
+.patbtn span{font-size:12.5px;letter-spacing:.12em;opacity:.75}
+.patbtn[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.lead{font-size:11px;line-height:1.35;color:var(--ink-soft);margin-top:3px}
+.lead b{color:var(--ink);font-weight:600}
 /* ackordet som spelas just nu */
 .tchip.playing{background:var(--brass-soft);border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
 .progchord.playing .cname{color:var(--brass)}
@@ -377,6 +390,8 @@ select{
   .greppmain .sec-head:first-child{margin-top:0}
   #tab-bygg:not([hidden]){display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 20px;align-items:start}
   #tab-bygg > .panel{grid-row:1 / span 2}
+  #tab-bygg > #builderGrepp{grid-column:2;grid-row:1}
+  #tab-bygg > .morechords{grid-column:2;grid-row:2}
   #tab-bygg > .tray{grid-column:1 / -1;margin-left:0;margin-right:0}
   #library{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 20px;align-items:start}
   #library > .wide{grid-column:1 / -1}
@@ -463,6 +478,7 @@ select{
 
   </div>
   <div class="greppmain">
+  <div id="triads"></div>
   <div class="sec-head"><h2 id="voicingTitle">Grepp</h2><span id="voicingCount"></span></div>
   <div id="voicings"></div>
   <div id="noRes"></div>
@@ -486,6 +502,7 @@ select{
   <div class="tray" id="tray" aria-label="Din ackordföljd">
     <div class="followneck" hidden>
       <div class="fhead"><div class="fnow"></div><div class="neckctl" role="group" aria-label="Vad halsen visar"></div></div>
+      <div class="strip" aria-hidden="true"></div>
       <div class="neck-scroll"><svg role="img"></svg></div>
     </div>
     <div class="traychips" id="trayChips" data-play="builder"></div>
@@ -518,6 +535,7 @@ select{
   <div class="tray" id="followDock" aria-label="Hals som följer uppspelningen" hidden>
     <div class="followneck" hidden>
       <div class="fhead"><div class="fnow"></div><div class="neckctl" role="group" aria-label="Vad halsen visar"></div></div>
+      <div class="strip" aria-hidden="true"></div>
       <div class="neck-scroll"><svg role="img"></svg></div>
     </div>
   </div>
@@ -540,6 +558,11 @@ select{
   <p class="hint" id="sheetScale"></p>
   <div class="sheetlbl">Stämning</div>
   <div class="pills" id="sheetTunings"></div>
+</dialog>
+
+<dialog class="sheet" id="compSheet" aria-labelledby="compSheetTitle">
+  <div class="sheethead"><h2 id="compSheetTitle">Komp</h2><button class="pill small" data-close>Klar</button></div>
+  <div id="compBody"></div>
 </dialog>
 
 <script>
@@ -683,6 +706,10 @@ const state={
   beatsPerChord:2,
   loop:false,
   neckScale:"hela",      // skaltoner på halsen: nyckel i NECK_SCALES
+  comp:"grepp",          // hur följder kompas: hela "grepp" eller treklanger ("tri") på tre strängar
+  triSet:3,              // understa strängen i treklangens strängtrio (3 = G B E)
+  pattern:"slag",        // kompmönster (nyckel i PATTERNS)
+  bass:false, click:false, countIn:false, ramp:false,
   neckPos:0,             // läge på halsen: 0 = hela halsen, 1–5 = boxarna (neckBox)
   neckIv:false,          // visa intervall från ackordets grundton i stället för tonnamn
   followNeck:true,       // visa halsen som följer uppspelningen
@@ -904,6 +931,84 @@ function progVoicings(chord,bassPc){
     progVoicingCache.set(key,findVoicings(chord,{onlyOpen:false,noBarre:true,minPos:0,sort:"open",tuning:state.tuning,slashBass:bassPc??null}));
   return progVoicingCache.get(key);
 }
+/* ---------- Treklanger på tre strängar ----------
+   findVoicings() kräver minst fyra strängar. Små treklanger på tre intilliggande strängar är det som binder ihop komp och
+   solo: tre omvändningar per strängtrio, och nästa ackord ligger oftast bara ett par band bort. */
+function triadOf(ch){
+  const third=[3,4,5,2].find(i=>ch.iv.includes(i)), fifth=[7,6,8].find(i=>ch.iv.includes(i));
+  return third==null||fifth==null?null:[0,third,fifth];
+}
+const TRI_SETS=["E A D","A D G","D G B","G B E"];
+const INV_NAMES=["Grundläge","1:a omvändningen","2:a omvändningen"];
+const triadCache=new Map();
+function triadShapes(ch,set=state.triSet){
+  const iv=triadOf(ch); if(!iv) return [];
+  const key=[ch.root,iv,set,state.tuning].join("|");
+  if(triadCache.has(key)) return triadCache.get(key);
+  const T=TUNINGS[state.tuning], pcs=iv.map(i=>(ch.root+i)%12), res=[];
+  const cand=[0,1,2].map(k=>{ const c=[]; for(let f=0;f<=17;f++) if(pcs.includes((T[set+k]+f)%12)) c.push(f); return c; });
+  for(const a of cand[0]) for(const b of cand[1]) for(const c of cand[2]){
+    const fr=[a,b,c], n=fr.map((f,k)=>T[set+k]+f), fretted=fr.filter(f=>f>0);
+    if(new Set(n.map(x=>x%12)).size<3 || n[0]>=n[1] || n[1]>=n[2] || n[2]-n[0]>=12) continue;   // sluten treklang
+    const hi=Math.max(...fretted,0), lo=fretted.length?Math.min(...fretted):0;
+    if(hi-lo>4 || (fretted.length<3 && hi>4)) continue;                                          // öppna strängar bara i första läget
+    const frets=[-1,-1,-1,-1,-1,-1]; fr.forEach((f,k)=>{ frets[set+k]=f; });
+    res.push({frets,notes:n,minF:lo,inv:pcs.indexOf(n[0]%12)});
+  }
+  res.sort((x,y)=>vPos(x)-vPos(y));
+  triadCache.set(key,res);
+  return res;
+}
+// Greppen en följd kompas med: hela grepp, eller treklanger när det är valt och ackordet har en
+function compList(chord,bass){
+  const t=state.comp==="tri"?triadShapes(chord):[];
+  return t.length?t:progVoicings(chord,bass);
+}
+// Vad händer sträng för sträng på vägen från grepp a till b? Visas bara när de ligger på samma strängar.
+function leadText(a,b,ca,cb){
+  if(!a||!b||a.frets.some((f,s)=>(f<0)!==(b.frets[s]<0))) return "";
+  const T=TUNINGS[state.tuning], out=[];
+  for(let s=0;s<6;s++){
+    if(a.frets[s]<0) continue;
+    const x=chordPcName(ca,(T[s]+a.frets[s])%12), y=chordPcName(cb,(T[s]+b.frets[s])%12);
+    out.push(a.frets[s]===b.frets[s]?`<b>${y} kvar</b>`:`${x}→${y}`);
+  }
+  return out.join(" · ");
+}
+function renderTriads(){
+  const box=el("triads"), ch=state.chord; box.innerHTML="";
+  if(!ch) return;
+  const list=triadShapes(ch), iv=triadOf(ch);
+  box.innerHTML=`<div class="sec-head"><h2>Treklanger</h2><span>${iv?iv.map(i=>chordPcName(ch,(ch.root+i)%12)).join(" ")+" på tre strängar":""}</span></div>`+
+    `<div class="pills" role="group" aria-label="Strängar" style="margin-bottom:9px"></div>`;
+  const pills=box.querySelector(".pills");
+  TRI_SETS.forEach((_,i)=>{
+    const b=document.createElement("button"), T=TUNINGS[state.tuning];
+    b.className="pill small"; b.textContent=[0,1,2].map(k=>nn(T[i+k])).join(" ");
+    b.setAttribute("aria-pressed",state.triSet===i);
+    b.onclick=()=>setComp({triSet:i});
+    pills.appendChild(b);
+  });
+  if(!list.length){ box.insertAdjacentHTML("beforeend",`<div class="empty">${iv?"Ingen sluten treklang på de här strängarna i den här stämningen.":ch.name+" saknar ters eller kvint, så det finns ingen treklang."}</div>`); return; }
+  const grid=document.createElement("div"); grid.className="grid";
+  list.slice(0,6).forEach(v=>{
+    const c=document.createElement("button"); c.className="card";
+    c.innerHTML=`<div class="cmeta" style="margin:0">${INV_NAMES[v.inv]}</div>`+diagram(v,undefined,ch,state.showScale);
+    c.onclick=()=>playNotes(v.notes);
+    grid.appendChild(c);
+  });
+  box.appendChild(grid);
+  if(ch.iv.length>3) box.insertAdjacentHTML("beforeend",`<p class="hint">Tre strängar räcker till treklangen i ${ch.name}. Resten (${ch.iv.filter(i=>!iv.includes(i)).map(i=>chordPcName(ch,(ch.root+i)%12)).join(" ")}) kan basen eller melodin ta.</p>`);
+}
+// Byt kompsätt/strängtrio: gamla greppval gäller inte de nya listorna
+function setComp(patch){
+  stopPlayback();
+  Object.assign(state,patch);
+  state.progVoicingIdx={};
+  state.progBuilder.chords.forEach(x=>{ x.tri=null; });
+  renderTriads(); renderBuilder(); renderLibrary(); renderCompSheet();
+}
+
 /* ---------- Samla i ett läge ----------
    Välj ett grepp per ackord så att handen flyttar sig så lite som möjligt genom hela följden (Viterbi över
    greppistorna). Kostnad = skillnad i läge (medelband för greppade strängar) + lite per sträng som byter band,
@@ -1287,9 +1392,9 @@ function out(){
   if(!outNode){ outNode=ctx().createDynamicsCompressor(); outNode.threshold.value=-14; outNode.ratio.value=4; outNode.connect(ctx().destination); }
   return outNode;
 }
-function strum(notes,at,spread,vol){
+function strum(notes,at,spread,vol,opts){
   const c=ctx(), t0=at??c.currentTime+0.02;
-  notes.forEach((n,i)=>pluck(n,t0+i*(spread??0.035),vol??0.23));
+  notes.forEach((n,i)=>pluck(n,t0+i*(spread??0.035),vol??0.23,opts));
   return notes.length*(spread??0.035);
 }
 
@@ -1320,6 +1425,8 @@ function stopPlayback(){
   const owner=player.owner;
   player.timer=null; player.ui=[]; player.owner=null; player.gen++;
   if(owner) markStep(owner,-1);
+  markStrip(-1);
+  if(state.ramp) renderPlaySettings();   // tillbaka till utgångstempot
   if(follow&&follow.aim) setFollow({...follow,aim:false});
   updatePlayButtons();
 }
@@ -1364,19 +1471,111 @@ async function startPlayer(owner,cycleFn){
   player.timer=setInterval(tick,60);
   tick();
 }
+/* ---------- Kompmönster ----------
+   ev: [slag, typ]. D/d = nedslag hårt/lätt, U/u = uppslag (bara de ljusa strängarna, uppifrån), p = tummen på basen,
+   P = tummen på nästa bassträng, i/m/a = pek/lång/ring på tredje/andra/första strängen uppifrån.
+   swing: åttondelen efter slaget kommer sent (2/3). off: ackordbytet behöver inget eget anslag. dur: klangens längd i slag. */
+const PATTERNS={
+  slag:    {lbl:"Fjärdedelar", len:4, ev:[[0,"D"],[1,"d"],[2,"d"],[3,"d"]]},
+  ballad:  {lbl:"Ballad", len:4, ev:[[0,"D"],[2,"d"],[3,"d"],[3.5,"u"]]},
+  pop:     {lbl:"Pop / visa", len:4, ev:[[0,"D"],[1,"d"],[1.5,"U"],[2.5,"U"],[3,"d"],[3.5,"u"]]},
+  rock:    {lbl:"Rockåttondelar", len:4, dur:.42, ev:[[0,"D"],[.5,"d"],[1,"D"],[1.5,"d"],[2,"D"],[2.5,"d"],[3,"D"],[3.5,"d"]]},
+  shuffle: {lbl:"Shuffle", len:4, swing:true, ev:[[0,"D"],[.5,"u"],[1,"D"],[1.5,"u"],[2,"D"],[2.5,"u"],[3,"D"],[3.5,"u"]]},
+  swing:   {lbl:"Swing, fyra i takten", len:4, dur:.6, ev:[[0,"d"],[1,"D"],[2,"d"],[3,"D"]]},
+  reggae:  {lbl:"Reggae, baktakt", len:4, dur:.3, off:true, ev:[[1,"D"],[3,"D"]]},
+  bossa:   {lbl:"Bossa", len:8, dur:1, ev:[[0,"d"],[1.5,"d"],[3,"d"],[5,"d"],[6.5,"d"]]},
+  finger:  {lbl:"Fingerspel, brutet", len:4, pick:true, ev:[[0,"p"],[.5,"i"],[1,"m"],[1.5,"a"],[2,"P"],[2.5,"a"],[3,"m"],[3.5,"i"]]},
+  travis:  {lbl:"Fingerspel, växelbas", len:4, pick:true, ev:[[0,"p"],[0,"a"],[1,"P"],[1.5,"m"],[2,"p"],[2.5,"a"],[3,"P"],[3.5,"m"]]}
+};
+const GLYPH={D:"↓",d:"↓",U:"↑",u:"↑"};
+function patternCells(p){
+  const c=[];
+  for(let t=0;t<p.len;t+=.5) c.push(p.ev.filter(e=>e[0]===t).map(e=>GLYPH[e[1]]||e[1].toLowerCase()).join("")||"·");
+  return c;
+}
+function markStrip(i){ document.querySelectorAll(".strip").forEach(s=>[...s.children].forEach((c,j)=>c.classList.toggle("on",j===i))); }
+const human=x=>x*(0.92+Math.random()*0.16);   // små skillnader i anslag, annars låter det som en maskin
+// Kompet för en följd: steps=[{v, len, chord?, bass?}]. Mönstret löper vidare över ackordbytena, som när man kompar på riktigt.
+function compEvents(steps,vol=1){
+  const p=PATTERNS[state.pattern], ev=[];
+  let t0=0;
+  steps.forEach(st=>{
+    const end=t0+st.len, mine=[];
+    for(let c=Math.floor(t0/p.len)*p.len;c<end;c+=p.len) p.ev.forEach(([t,ty])=>{ if(c+t>=t0 && c+t<end) mine.push([c+t,ty]); });
+    if(!p.off && !mine.some(m=>m[0]===t0)) mine.unshift([t0,p.pick?"p":"d"]);   // bytet ska höras
+    const sw=t=>p.swing && t%1 ? Math.floor(t)+2/3 : t;
+    if(st.v) mine.forEach(([t,ty],k)=>{
+      const next=k+1<mine.length?mine[k+1][0]:end, n=st.v.notes;
+      ev.push({t:sw(t), snd:(w,b)=>{
+        if("pPima".includes(ty)){
+          const j={p:0,P:Math.min(n.length>4?2:1,n.length-1),i:Math.max(0,n.length-3),m:n.length-2,a:n.length-1}[ty];
+          pluck(n[j],w,human(ty==="a"?.2:.18)*vol,{dur:(end-t)*b});
+        }else{
+          const up=ty==="U"||ty==="u", hard=ty==="D"||ty==="U";
+          const tones=up?n.slice(-4).reverse():n;
+          strum(tones,w,up?.012:.02,human(hard?.2:.12)*(up?.8:1)*vol,{dur:Math.min(p.dur??99,sw(next)-sw(t)+(next===end?0:.15))*b});
+        }
+      }});
+    });
+    if(state.bass && (st.chord||st.v)){
+      const pc=st.bass??(st.chord?st.chord.root:st.v.notes[0]%12), low=x=>{ let m=40+mod12(x-40); return m>49?m-12:m; };
+      ev.push({t:t0, snd:(w,b)=>pluck(low(pc),w,.26*vol,{dur:Math.min(st.len,2)*b*.95})});
+      if(st.len>=4){ const f=st.chord&&[7,6,8].find(i=>st.chord.iv.includes(i)); ev.push({t:t0+2, snd:(w,b)=>pluck(low(f!=null&&st.bass==null?st.chord.root+f:pc),w,.22*vol,{dur:2*b*.95})}); }
+    }
+    t0=end;
+  });
+  if(state.click) for(let t=0;t<t0;t++) ev.push({t, snd:w=>tick(w,t%4===0)});
+  for(let t=0;t<t0;t+=.5) ev.push({t:p.swing&&t%1?Math.floor(t)+2/3:t, ui:()=>markStrip((t%p.len)*2)});
+  return ev;
+}
+function tick(when,accent){
+  const c=ctx(), o=c.createOscillator(), g=c.createGain();
+  o.frequency.value=accent?1760:1320; g.gain.setValueAtTime(accent?.14:.08,when); g.gain.exponentialRampToValueAtTime(.0001,when+.05);
+  o.connect(g).connect(out()); o.start(when); o.stop(when+.06);
+}
+// Varv n: tempo (höjs 4 bpm per varv med "Öka tempot") och inräkning före första varvet
+function cycleTempo(n){ return Math.min(200,state.bpm+(state.ramp && state.loop?4*n:0)); }
+function withCountIn(n,cyc){
+  if(state.ramp) cyc.ev.push({t:0, ui:()=>document.querySelectorAll(".playset .bpm").forEach(x=>{ x.textContent=cycleTempo(n)+" bpm"; })});
+  if(n>0 || !state.countIn) return cyc;
+  return {...cyc, len:cyc.len+4, ev:[...cyc.ev.map(x=>({...x,t:x.t+4})), ...[0,1,2,3].map(t=>({t, snd:w=>tick(w,t===0)}))]};
+}
+function renderCompSheet(){
+  const box=el("compBody"), T=TUNINGS[state.tuning];
+  const pill=(attr,on,txt)=>`<button class="pill small" ${attr} aria-pressed="${on}">${txt}</button>`;
+  box.innerHTML=`<div class="sheetlbl">Mönster</div><div class="patlist">`+
+    Object.entries(PATTERNS).map(([k,p])=>`<button class="patbtn" data-pat="${k}" aria-pressed="${state.pattern===k}"><b>${p.lbl}</b><span>${patternCells(p).join(" ")}</span></button>`).join("")+`</div>`+
+    `<p class="hint">↓ nedslag, ↑ uppslag på de ljusa strängarna, · handen rör sig men slår inte. p = tummen, i m a = pek-, lång- och ringfinger. Håll handen i gång hela tiden, även på prickarna: det är det som ger sväng.</p>`+
+    `<div class="sheetlbl">Grepp</div><div class="pills">${pill('data-comp="grepp"',state.comp==="grepp","Hela grepp")}${[3,2,1,0].map(i=>pill(`data-tri="${i}"`,state.comp==="tri"&&state.triSet===i,"Treklanger "+[0,1,2].map(k=>nn(T[i+k])).join(" "))).join("")}</div>`+
+    `<p class="hint">Treklanger går kortaste vägen mellan ackorden. Under varje diagram står vilka toner som ligger kvar och vilka som flyttas.</p>`+
+    `<div class="sheetlbl">Medan du spelar</div><div class="row">`+
+    [["bass","Bas"],["click","Klick"],["countIn","Räkna in"],["ramp","Öka tempot 4 bpm per varv"]].map(([k,l])=>`<label class="toggle"><input type="checkbox" data-opt="${k}" ${state[k]?"checked":""}> ${l}</label>`).join("")+`</div>`;
+  box.querySelectorAll("[data-pat]").forEach(b=>b.onclick=()=>{ state.pattern=b.dataset.pat; renderCompSheet(); renderStrip(); });
+  box.querySelectorAll("[data-comp]").forEach(b=>b.onclick=()=>setComp({comp:"grepp"}));
+  box.querySelectorAll("[data-tri]").forEach(b=>b.onclick=()=>setComp({comp:"tri",triSet:+b.dataset.tri}));
+  box.querySelectorAll("[data-opt]").forEach(b=>b.onchange=()=>{
+    state[b.dataset.opt]=b.checked;
+    if(b.dataset.opt==="ramp" && b.checked && !state.loop){ state.loop=true; renderPlaySettings(); }   // utan slinga finns inget nästa varv
+  });
+}
+function renderStrip(){
+  const cells=patternCells(PATTERNS[state.pattern]);
+  document.querySelectorAll(".strip").forEach(s=>{ s.innerHTML=cells.map(c=>`<span class="${c==="·"?"off":""}">${c}</span>`).join(""); });
+}
+
 // `info` = {items:[{chord,label}], key, tuning} låter halsen följa med (se follow)
 async function togglePlayback(owner,voicings,info){
   if(player.owner!==owner && !voicings.some(v=>v)){ stopPlayback(); return; }
   return startPlayer(owner,n=>{
     if(n>0 && !state.loop) return null;
-    const per=state.beatsPerChord, ev=[];
+    const per=state.beatsPerChord, it=info?info.items:[];
+    const ev=compEvents(voicings.map((v,i)=>({v,len:per,chord:it[i]&&it[i].chord,bass:it[i]&&it[i].bass})));
     voicings.forEach((v,i)=>{
-      ev.push({t:i*per, ui:()=>{ markStep(owner,i); if(info) setFollow({...info,i}); }});
-      if(v) for(let b=0;b<per;b++) ev.push({t:i*per+b, snd:w=>strum(v.notes,w,b===0?0.03:0.018,b===0?0.23:0.11)});
+      ev.unshift({t:i*per, ui:()=>{ markStep(owner,i); if(info) setFollow({...info,i}); }});
       // måltonerna syns sista slaget före bytet
       if(info) ev.push({t:(i+1)*per-(per>1?1:0.5), ui:()=>{ if(follow) setFollow({...follow,aim:true}); }});
     });
-    return {beat:60/state.bpm, len:voicings.length*per, ev};
+    return withCountIn(n,{beat:60/cycleTempo(n), len:voicings.length*per, ev});
   });
 }
 // Tempo-/slinginställningarna finns både i byggbrickan och i Följder – samma state, ritas på båda ställena.
@@ -1384,11 +1583,13 @@ function renderPlaySettings(){
   document.querySelectorAll(".playset").forEach(box=>{
     box.innerHTML=`<button data-d="-10" aria-label="Långsammare">−</button><span class="bpm">${state.bpm} bpm</span><button data-d="10" aria-label="Snabbare">+</button>`+
       `<button class="beats" title="Slag per ackord" aria-label="${state.beatsPerChord} slag per ackord">${state.beatsPerChord} slag</button>`+
-      `<button class="loop" aria-pressed="${state.loop}" title="Spela om och om igen">↻ Slinga</button>`+
-      `<button class="hals" aria-pressed="${state.followNeck}" title="Visa halsen med ackordets toner medan följden spelas">Hals</button>`;
+      `<button class="loop" aria-pressed="${state.loop}" title="Spela om och om igen" aria-label="Slinga">↻<span class="long"> Slinga</span></button>`+
+      `<button class="hals" aria-pressed="${state.followNeck}" title="Visa halsen med ackordets toner medan följden spelas">Hals</button>`+
+      `<button class="komp" aria-haspopup="dialog" title="Kompmönster, treklanger, bas, klick och tempoökning">Komp</button>`;
     box.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{ state.bpm=Math.min(200,Math.max(40,state.bpm+ +b.dataset.d)); renderPlaySettings(); });
     box.querySelector(".beats").onclick=()=>{ state.beatsPerChord=state.beatsPerChord===1?2:state.beatsPerChord===2?4:1; renderPlaySettings(); };
     box.querySelector(".loop").onclick=()=>{ state.loop=!state.loop; renderPlaySettings(); renderFollow(); };
+    box.querySelector(".komp").onclick=()=>{ renderCompSheet(); el("compSheet").showModal(); };
     box.querySelector(".hals").onclick=()=>{ state.followNeck=!state.followNeck; renderPlaySettings(); renderFollow(); };
   });
 }
@@ -1581,7 +1782,7 @@ function renderChords(){
 }
 // key: tonarten skaltonerna ska visas i – utelämnad = den valda, null = okänd
 function followInfo(items,key){
-  return {items:items.map(it=>({chord:it.chord||chordFromName(it.label), label:it.label})),
+  return {items:items.map(it=>({chord:it.chord||chordFromName(it.label), label:it.label, bass:it.bass})),
     key:key===undefined?{root:state.root,mode:state.mode}:key, tuning:items[0]&&items[0].tuning||state.tuning};
 }
 function progRow(items,opts){
@@ -1602,6 +1803,7 @@ function progRow(items,opts){
         strum(it.voicing.notes);
       };
     }
+    if(it.lead) cell.insertAdjacentHTML("beforeend",`<div class="lead" title="Från föregående ackord">${it.lead}</div>`);
     if(opts.scrollable){
       const nav=document.createElement("div"); nav.className="prognav";
       const prev=document.createElement("button"); prev.textContent="‹"; prev.setAttribute("aria-label","Föregående grepp för "+it.label);
@@ -1670,20 +1872,21 @@ function romanFor(ch,bass){
 // följden (med valda grepp) till byggbrickan.
 // seq: [{chord, bass?, label?, mark?}] – mark ("sec"/"bor") ramar in insatta ackord i Krydda-varianterna.
 function voicingRow(seq,keyFn,rerender,opts){
-  const lists=seq.map(e=>progVoicings(e.chord,e.bass));
+  const lists=seq.map(e=>compList(e.chord,e.bass));
+  const path=state.comp==="tri"?gatherIdx(lists):null, cur=i=>state.progVoicingIdx[keyFn(i)]??(path?path[i]:0);
   const items=seq.map((e,i)=>{
-    let idx=state.progVoicingIdx[keyFn(i)]||0;
+    let idx=cur(i);
     if(idx>=lists[i].length) idx=0;
-    return {label:e.label||e.chord.name, voicing:lists[i][idx], chord:e.chord, mark:e.mark, roman:romanFor(e.chord,e.bass)};
+    return {label:e.label||e.chord.name, voicing:lists[i][idx], chord:e.chord, bass:e.bass??undefined, mark:e.mark, roman:romanFor(e.chord,e.bass)};
   });
+  items.forEach((it,i)=>{ if(i) it.lead=leadText(items[i-1].voicing,it.voicing,items[i-1].chord,it.chord); });
   return progRow(items,{...opts,
     playKey:"lib-"+keyFn(0),
     scrollable:true,
     onScroll:(i,delta)=>{
       const list=lists[i];
       if(!list.length) return;
-      const cur=state.progVoicingIdx[keyFn(i)]||0;
-      state.progVoicingIdx[keyFn(i)]=(cur+delta+list.length)%list.length;
+      state.progVoicingIdx[keyFn(i)]=(cur(i)+delta+list.length)%list.length;
       rerender();
     },
     onGather:()=>{
@@ -1691,7 +1894,10 @@ function voicingRow(seq,keyFn,rerender,opts){
       rerender();
     },
     actions:[{text:"✏️ Bygg vidare", onclick:()=>{
-      builderEdit(es=>{ es.splice(0,es.length,...seq.map((e,i)=>({chord:e.chord, bass:e.bass??null, idx:items[i].voicing?lists[i].indexOf(items[i].voicing):0}))); });
+      builderEdit(es=>{ es.splice(0,es.length,...seq.map((e,i)=>{
+        const j=items[i].voicing?lists[i].indexOf(items[i].voicing):0, tri=lists[i]!==progVoicings(e.chord,e.bass);
+        return {chord:e.chord, bass:e.bass??null, idx:tri?0:j, tri:tri?j:null};
+      })); });
       flashTray("Laddad från Följder – krydda, byt grepp eller spara som egen.");
       state.tab="bygg"; renderTabs(); window.scrollTo({top:0});
     }}]
@@ -1807,8 +2013,19 @@ function transposeBuilder(oldRoot){
   state.builderUndo=[];
 }
 const entryLabel=e=>e.chord.name+(e.bass!=null?"/"+chordPcName(e.chord,e.bass):"");
-function entryList(e){ return progVoicings(e.chord,e.bass); }
-function entryVoicing(e){ const l=entryList(e); if(e.idx>=l.length) e.idx=0; return l[e.idx]; }
+function entryList(e){ return compList(e.chord,e.bass); }
+// Treklanger väljs automatiskt kortaste vägen genom följden; e.tri är ett eget val (‹ ›) som vinner över det
+function builderIdx(){
+  const es=state.progBuilder.chords, lists=es.map(entryList);
+  const path=state.comp==="tri"?gatherIdx(lists):null;
+  return es.map((x,i)=>{
+    if(path && lists[i]!==progVoicings(x.chord,x.bass)) return x.tri!=null && x.tri<lists[i].length ? x.tri : path[i];
+    if(x.idx>=lists[i].length) x.idx=0;
+    return x.idx;
+  });
+}
+function builderVoicings(){ const idx=builderIdx(); return state.progBuilder.chords.map((x,i)=>entryList(x)[idx[i]]); }
+function entryVoicing(e){ const i=state.progBuilder.chords.indexOf(e); return i>=0?builderVoicings()[i]:entryList(e)[0]; }
 async function playNotes(notes){ const a=ctx(); if(a.state==="suspended") await a.resume(); strum(notes); }
 function builderSeq(map){
   return state.progBuilder.chords.map(e=>{
@@ -1872,7 +2089,8 @@ function renderBuilder(){
   const g=el("builderGrepp"); g.innerHTML="";
   g.hidden=!(state.builderShowGrepp && entries.length);
   if(!g.hidden){
-    const items=entries.map(e=>({label:entryLabel(e), voicing:entryVoicing(e), chord:e.chord, roman:romanFor(e.chord,e.bass), mark:(r=>r&&r.kind!=="main"?r.kind:null)(mapRole(e.chord,map))}));
+    const vs=builderVoicings(), idxs=builderIdx();
+    const items=entries.map((e,i)=>({label:entryLabel(e), voicing:vs[i], lead:i?leadText(vs[i-1],vs[i],entries[i-1].chord,e.chord):"", chord:e.chord, roman:romanFor(e.chord,e.bass), mark:(r=>r&&r.kind!=="main"?r.kind:null)(mapRole(e.chord,map))}));
     g.appendChild(progRow(items,{
       bare:true,
       playKey:"builder",
@@ -1881,7 +2099,8 @@ function renderBuilder(){
       onScroll:(i,delta)=>{
         const e=entries[i], l=entryList(e);
         if(!l.length) return;
-        e.idx=(e.idx+delta+l.length)%l.length;
+        const j=(idxs[i]+delta+l.length)%l.length;
+        if(l===progVoicings(e.chord,e.bass)) e.idx=j; else e.tri=j;
         renderBuilder();
       }
     }));
@@ -1968,7 +2187,7 @@ function renderMap(){
       b.setAttribute("aria-label",`${c.name}, ${label}. Lägg till i ackordföljden`);
       b.onclick=()=>{
         builderEdit(es=>es.push({chord:c,bass:null,idx:0}));
-        const v=progVoicings(c)[0];
+        const v=entryVoicing(state.progBuilder.chords[state.progBuilder.chords.length-1]);
         if(v) playNotes(v.notes);
       };
       row.appendChild(b);
@@ -2093,6 +2312,7 @@ function renderVoicings(){
   const ch=state.chord;
   renderGreppChords();
   renderBassRow();
+  renderTriads();
   const titleBassLbl=ch&&state.slashBass!=null?"/"+chordPcName(ch,state.slashBass):"";
   el("voicingTitle").textContent=ch?`Grepp för ${ch.name}${titleBassLbl}`:"Grepp";
   const box=el("voicings"), no=el("noRes");
@@ -2149,7 +2369,8 @@ function saveState(){
   const data={
     tab:state.tab, root:r, mode:state.mode, tuning:state.tuning, family:state.family,
     onlyOpen:state.onlyOpen, noBarre:state.noBarre, minPos:state.minPos, sort:state.sort, progStyle:state.progStyle,
-    bpm:state.bpm, beatsPerChord:state.beatsPerChord, loop:state.loop, neckScale:state.neckScale, neckPos:state.neckPos, neckIv:state.neckIv, followNeck:state.followNeck,
+    bpm:state.bpm, beatsPerChord:state.beatsPerChord, loop:state.loop, neckScale:state.neckScale, neckPos:state.neckPos, neckIv:state.neckIv, comp:state.comp, triSet:state.triSet, pattern:state.pattern,
+    bass:state.bass, click:state.click, countIn:state.countIn, ramp:state.ramp, followNeck:state.followNeck,
     chord:state.chord && state.chord.deg!=null ? {deg:state.chord.deg, sfx:state.chord.sfx, bass:state.slashBass==null?null:mod12(state.slashBass-r)} : null,
     builder:state.progBuilder.chords.map(e=>({semis:mod12(e.chord.root-r), sfx:e.chord.sfx, bass:e.bass==null?null:mod12(e.bass-r), idx:e.idx}))
   };
@@ -2173,6 +2394,10 @@ function loadState(){
   if([1,2,4].includes(d.beatsPerChord)) state.beatsPerChord=d.beatsPerChord;
   if(typeof d.loop==="boolean") state.loop=d.loop;
   if(Object.hasOwn(NECK_SCALES,d.neckScale)) state.neckScale=d.neckScale;
+  if(d.comp==="tri" || d.comp==="grepp") state.comp=d.comp;
+  if(int(d.triSet,0,3)) state.triSet=d.triSet;
+  if(Object.hasOwn(PATTERNS,d.pattern)) state.pattern=d.pattern;
+  ["bass","click","countIn","ramp"].forEach(k=>{ if(typeof d[k]==="boolean") state[k]=d[k]; });
   if(int(d.neckPos,0,5)) state.neckPos=d.neckPos;
   if(typeof d.neckIv==="boolean") state.neckIv=d.neckIv;
   if(typeof d.followNeck==="boolean") state.followNeck=d.followNeck;
@@ -2204,11 +2429,14 @@ window.addEventListener("pagehide",saveState);
 (function init(){
   loadState();
   el("keyBtn").onclick=()=>{ renderKeySheet(); el("keySheet").showModal(); };
-  el("keySheetClose").onclick=()=>el("keySheet").close();
-  // tryck på bakgrunden stänger – jämför med arkets kant, annars stänger även ett tryck i arkets egen utfyllnad
-  el("keySheet").addEventListener("click",e=>{
-    const r=el("keySheet").getBoundingClientRect();
-    if(e.clientY<r.top || e.clientY>r.bottom || e.clientX<r.left || e.clientX>r.right) el("keySheet").close();
+  document.querySelectorAll("dialog.sheet").forEach(d=>{
+    d.querySelector(".sheethead button").onclick=()=>d.close();
+    // tryck på bakgrunden stänger – jämför med arkets kant, annars stänger även ett tryck i arkets egen utfyllnad
+    d.addEventListener("click",e=>{
+      if(e.target!==d) return;
+      const r=d.getBoundingClientRect();
+      if(e.clientY<r.top || e.clientY>r.bottom || e.clientX<r.left || e.clientX>r.right) d.close();
+    });
   });
   // kort bronsring på det man trycker för att spela – bekräftar trycket även när ljudet är av
   document.addEventListener("pointerdown",e=>{
@@ -2269,11 +2497,12 @@ window.addEventListener("pagehide",saveState);
     else if(state.tab==="grepp") playScale();
   });
 
-  el("bPlay").onclick=()=>togglePlayback("builder",state.progBuilder.chords.map(entryVoicing),
-    followInfo(state.progBuilder.chords.map(e=>({chord:e.chord,label:entryLabel(e)}))));
+  el("bPlay").onclick=()=>togglePlayback("builder",builderVoicings(),
+    followInfo(state.progBuilder.chords.map(e=>({chord:e.chord,label:entryLabel(e),bass:e.bass??undefined}))));
   el("bGather").onclick=()=>{
     const es=state.progBuilder.chords;
-    gatherIdx(es.map(entryList)).forEach((j,i)=>{ es[i].idx=j; });
+    if(state.comp==="tri") es.forEach(x=>{ x.tri=null; });
+    else gatherIdx(es.map(entryList)).forEach((j,i)=>{ es[i].idx=j; });
     state.builderShowGrepp=true;
     renderBuilder();
   };
@@ -2329,6 +2558,7 @@ window.addEventListener("pagehide",saveState);
   el("saveCancel").onclick=()=>{ el("saveRow").hidden=true; };
 
   renderFamilies();
+  renderStrip();
   renderAll();
 })();
 
