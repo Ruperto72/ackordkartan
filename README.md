@@ -37,6 +37,7 @@ Steg 4 är hela poängen: filtrera på "minst en öppen sträng" + lägsta läge
 - **Följder**: fem vanliga följder per tonart och tio stilar (blues, rock, punk, country, jazz, bossa nova, flamenco, spansk musik, klassisk musik, reggae), med romerska siffror, bläddringsbara grepp och *Bygg vidare* till byggbrickan
 - **Uppspelning** med Karplus-Strong-syntes via Web Audio (inget ljudmaterial att ladda): tempo 40–200 bpm, 1/2/4 slag per ackord, slinga, och markering av ackordet som spelas
 - **Hals som följer uppspelningen**: medan en följd spelas i Bygg eller Följder visar halsen det klingande ackordets toner och vilket ackord som kommer sedan – till för att öva solo över ackorden
+- **Måltoner**: sista slaget före ett ackordbyte ringas nästa ackords ters och septima in på halsen
 - **Pentatonik och blues på halsen**: växla mellan hela skalan, moll- och durpentatonik och bluesskalan från tonartens grundton
 - **Minns var du var**: flik, tonart, skala, stämning, filter, valt ackord, byggarens följd och tempo sparas i webbläsaren
 - Följer systemets ljusa/mörka läge (eller välj själv)
