@@ -714,6 +714,12 @@ function chordFromName(name){
 
 const ROMAN=["I","♭II","II","♭III","III","IV","♭V","V","♭VI","VI","♭VII","VII"];
 
+// Bastonen i ett slash-namn ("C/G" → 7), annars undefined
+function bassFromName(name){
+  const m=/\/([A-G])(♭+|♯+|)$/.exec(name||"");
+  return m?mod12(LETTER_PC[LETTERS.indexOf(m[1])]+(m[2][0]==="♭"?-1:1)*m[2].length):undefined;
+}
+
 /* ---------- Tillstånd ---------- */
 const state={
   tuning:Object.keys(TUNINGS)[0],
@@ -993,7 +999,8 @@ function triadShapes(ch,set=state.triSet){
 }
 // Greppen en följd kompas med: hela grepp, eller treklanger när det är valt och ackordet har en
 function compList(chord,bass){
-  const t=state.comp==="tri"?triadShapes(chord):[];
+  let t=state.comp==="tri"?triadShapes(chord):[];
+  if(bass!=null) t=t.filter(v=>v.notes[0]%12===bass);   // slash-ackord: bastonen ska ligga underst, annars hela grepp som har den
   return t.length?t:progVoicings(chord,bass);
 }
 // Vad händer sträng för sträng på vägen från grepp a till b? Visas bara när de ligger på samma strängar.
@@ -1007,7 +1014,8 @@ function leadText(a,b,ca,cb){
   }
   return out.join(" · ");
 }
-function renderTriads(){
+function renderTriads(){ keepFocus(el("triads"),renderTriadsNow); }
+function renderTriadsNow(){
   const box=el("triads"), ch=state.chord; box.innerHTML="";
   if(!ch) return;
   const list=triadShapes(ch), iv=triadOf(ch);
@@ -1034,10 +1042,12 @@ function renderTriads(){
 }
 // Byt kompsätt/strängtrio: gamla greppval gäller inte de nya listorna
 function setComp(patch){
-  stopPlayback();
+  const was=state.comp;
   Object.assign(state,patch);
+  if(was==="grepp" && state.comp==="grepp"){ renderTriads(); return; }   // bara visningen i Grepp – följderna kompas inte med treklanger
+  stopPlayback();
   state.progVoicingIdx={};
-  state.progBuilder.chords.forEach(x=>{ x.tri=null; });
+  [state.progBuilder.chords,...state.builderUndo].flat().forEach(x=>{ x.tri=null; });
   renderTriads(); renderBuilder(); renderLibrary(); renderCompSheet();
 }
 
@@ -1317,12 +1327,17 @@ function drawNeck(){
 function renderNeckCtl(){
   const tuning=TUNINGS[state.tuning];
   document.querySelectorAll(".neckctl").forEach(box=>{
-    box.innerHTML=`<select aria-label="Tonurval på halsen">${Object.entries(NECK_SCALES).map(([k,n])=>`<option value="${k}">${n.lbl}</option>`).join("")}</select>`+
-      `<select aria-label="Läge på halsen"><option value="0">Hela halsen</option>${[1,2,3,4,5].map(p=>{ const b=neckBox(state,tuning,p); return `<option value="${p}">Läge ${p} · ${b[0]}–${b[1]}</option>`; }).join("")}</select>`+
+    // byggs en gång och uppdateras sedan på plats, annars tappar en <select> fokus mitt i piltangentsbläddring
+    const first=!box.firstChild;
+    if(first) box.innerHTML=`<select aria-label="Tonurval på halsen">${Object.entries(NECK_SCALES).map(([k,n])=>`<option value="${k}">${n.lbl}</option>`).join("")}</select>`+
+      `<select aria-label="Läge på halsen"><option value="0">Hela halsen</option>${[1,2,3,4,5].map(p=>`<option value="${p}"></option>`).join("")}</select>`+
       `<button class="pill small" aria-pressed="${state.neckIv}" title="Visa intervall (1 ♭3 5) i stället för tonnamn">1 ♭3 5</button>`+
       (box.dataset.scaleplay?`<button class="pill small" data-playbtn="skala" data-lbl="▶ Spela läget" title="Spela skalan upp och ner i valt läge">▶ Spela läget</button>`:"");
     const [sc,pos]=box.querySelectorAll("select"), [iv,play]=box.querySelectorAll("button");
+    [1,2,3,4,5].forEach(p=>{ const b=neckBox(state,tuning,p); pos.options[p].textContent=`Läge ${p} · ${b[0]}–${b[1]}`; });
+    iv.setAttribute("aria-pressed",state.neckIv);
     sc.value=state.neckScale; pos.value=state.neckPos;
+    if(!first) return;
     const upd=()=>{ renderNeckCtl(); drawNeck(); renderFollow(); };
     sc.onchange=()=>{ state.neckScale=sc.value; upd(); scrollNecks(); };
     pos.onchange=()=>{ state.neckPos=+pos.value; upd();
@@ -1460,6 +1475,7 @@ function stopPlayback(){
   player.timer=null; player.ui=[]; player.owner=null; player.gen++;
   if(owner) markStep(owner,-1);
   markStrip(-1);
+  document.querySelectorAll(".tn-on").forEach(g=>g.classList.remove("tn-on"));
   if(state.ramp) renderPlaySettings();   // tillbaka till utgångstempot
   if(follow&&follow.aim) setFollow({...follow,aim:false});
   updatePlayButtons();
@@ -1536,6 +1552,7 @@ function compEvents(steps,vol=1){
   steps.forEach(st=>{
     const end=t0+st.len, mine=[];
     for(let c=Math.floor(t0/p.len)*p.len;c<end;c+=p.len) p.ev.forEach(([t,ty])=>{ if(c+t>=t0 && c+t<end) mine.push([c+t,ty]); });
+    if(p.off && st.len<2) mine.splice(0,mine.length,[t0+.5,"D"]);   // ett slag per ackord: baktakten blir åttondelen efter, annars blir vartannat ackord tyst
     if(!p.off && !mine.some(m=>m[0]===t0)) mine.unshift([t0,p.pick?"p":"d"]);   // bytet ska höras
     const sw=t=>p.swing && t%1 ? Math.floor(t)+2/3 : t;
     if(st.v) mine.forEach(([t,ty],k)=>{
@@ -1574,7 +1591,8 @@ function withCountIn(n,cyc){
   if(n>0 || !state.countIn) return cyc;
   return {...cyc, len:cyc.len+4, ev:[...cyc.ev.map(x=>({...x,t:x.t+4})), ...[0,1,2,3].map(t=>({t, snd:w=>tick(w,t===0)}))]};
 }
-function renderCompSheet(){
+function renderCompSheet(){ keepFocus(el("compBody"),renderCompSheetNow); }
+function renderCompSheetNow(){
   const box=el("compBody"), T=TUNINGS[state.tuning];
   const pill=(attr,on,txt)=>`<button class="pill small" ${attr} aria-pressed="${on}">${txt}</button>`;
   box.innerHTML=`<div class="sheetlbl">Mönster</div><div class="patlist">`+
@@ -1589,7 +1607,9 @@ function renderCompSheet(){
   box.querySelectorAll("[data-tri]").forEach(b=>b.onclick=()=>setComp({comp:"tri",triSet:+b.dataset.tri}));
   box.querySelectorAll("[data-opt]").forEach(b=>b.onchange=()=>{
     state[b.dataset.opt]=b.checked;
-    if(b.dataset.opt==="ramp" && b.checked && !state.loop){ state.loop=true; renderPlaySettings(); }   // utan slinga finns inget nästa varv
+    if(b.dataset.opt!=="ramp") return;
+    if(b.checked) state.loop=true;   // utan slinga finns inget nästa varv
+    renderPlaySettings();            // visar rätt tempo igen när ökningen slås av
   });
 }
 function renderStrip(){
@@ -1614,7 +1634,7 @@ async function togglePlayback(owner,voicings,info){
 }
 // Tempo-/slinginställningarna finns både i byggbrickan och i Följder – samma state, ritas på båda ställena.
 function renderPlaySettings(){
-  document.querySelectorAll(".playset").forEach(box=>{
+  document.querySelectorAll(".playset").forEach(box=>keepFocus(box,()=>{
     box.innerHTML=`<button data-d="-10" aria-label="Långsammare">−</button><span class="bpm">${state.bpm}<span class="long"> bpm</span></span><button data-d="10" aria-label="Snabbare">+</button>`+
       `<button class="beats" title="Slag per ackord" aria-label="${state.beatsPerChord} slag per ackord">${state.beatsPerChord} slag</button>`+
       `<button class="loop" aria-pressed="${state.loop}" title="Spela om och om igen" aria-label="Slinga">↻<span class="long"> Slinga</span></button>`+
@@ -1625,10 +1645,16 @@ function renderPlaySettings(){
     box.querySelector(".loop").onclick=()=>{ state.loop=!state.loop; renderPlaySettings(); renderFollow(); };
     box.querySelector(".komp").onclick=()=>{ renderCompSheet(); el("compSheet").showModal(); };
     box.querySelector(".hals").onclick=()=>{ state.followNeck=!state.followNeck; renderPlaySettings(); renderFollow(); };
-  });
+  }));
 }
 
 /* ---------- Rendering ---------- */
+// Rita om innehållet i `box` utan att tangentbordsanvändaren tappar sin plats: fokus går tillbaka till samma reglage
+function keepFocus(box,draw){
+  const q="button,select,input,summary", i=[...box.querySelectorAll(q)].indexOf(document.activeElement);
+  draw();
+  if(i>=0) box.querySelectorAll(q)[i]?.focus({preventScroll:true});
+}
 function el(id){return document.getElementById(id);}
 
 /* ---------- Tonart ----------
@@ -1687,7 +1713,7 @@ function setMode(m){
 function setTuning(t){
   stopPlayback(); setFollow(null);
   state.tuning=t; state.progVoicingIdx={};
-  state.progBuilder.chords.forEach(e=>{ e.idx=0; });
+  [state.progBuilder.chords,...state.builderUndo].flat().forEach(e=>{ e.idx=0; e.tri=null; });   // greppvalen gäller den gamla stämningens listor
   renderRoots(); renderChords(); renderNeckCtl(); drawNeck(); renderVoicings(); renderBuilder(); renderLibrary();
 }
 // Byt grundton: följden i Bygg transponeras och valt ackord behåller skalsteg+kvalitet (G7 i C → A7 i D),
@@ -2005,7 +2031,7 @@ function renderCustomProgs(){
     return;
   }
   savedProgs.forEach(p=>{
-    const items=p.chords.map(c=>({label:c.name, voicing:voicingFromFrets(c.frets,p.tuning), tuning:p.tuning}));
+    const items=p.chords.map(c=>({label:c.name, voicing:voicingFromFrets(c.frets,p.tuning), tuning:p.tuning, bass:bassFromName(c.name)}));
     const row=progRow(items,{
       playKey:"mina-"+p.id,
       followKey:p.key && MODES[p.key.mode] && Number.isInteger(p.key.root) ? p.key : null,
@@ -2035,7 +2061,7 @@ function renderCustomProgs(){
    i state.builderUndo för ↶. Tonartsbyte transponerar följden (som reglaget på chord_files-kartan) i stället för att
    tömma den; skalbyte stavar om den. */
 function builderEdit(fn){
-  if(player.owner==="builder") stopPlayback();
+  if(player.owner==="builder" || player.owner==="fras-egen") stopPlayback();
   if(!player.owner) setFollow(null);
   state.builderUndo.push(state.progBuilder.chords.map(e=>({...e})));
   if(state.builderUndo.length>50) state.builderUndo.shift();
@@ -2230,7 +2256,7 @@ function tabSVG(line,steps){
   for(let s=0;s<6;s++) g+=`<line x1="${L}" y1="${Y(s)}" x2="${W-4}" y2="${Y(s)}" stroke="var(--line-strong)"/><text x="${L-7}" y="${Y(s)+3}" text-anchor="end" font-size="8.5" fill="var(--ink-soft)" ${font}>${nn(TUNINGS[state.tuning][s])}</text>`;
   let t0=0;
   steps.forEach(st=>{
-    g+=`<line x1="${X(t0)-12}" y1="${top}" x2="${X(t0)-12}" y2="${top+5*sh}" stroke="var(--nickel)"/><text x="${X(t0)-9}" y="15" font-size="15" fill="var(--ink)" font-family="Instrument Serif,Georgia,serif">${st.chord.name}</text>`;
+    g+=`<line x1="${X(t0)-12}" y1="${top}" x2="${X(t0)-12}" y2="${top+5*sh}" stroke="var(--nickel)"/><text x="${X(t0)-9}" y="15" font-size="15" fill="var(--ink)" font-family="Instrument Serif,Georgia,serif">${st.label||st.chord.name}</text>`;
     t0+=st.len;
   });
   for(let t=0;t<len;t++) g+=`<text x="${X(t)}" y="${H-4}" text-anchor="middle" font-size="8.5" fill="var(--ink-soft)" ${font}>${t%4+1}</text>`;
@@ -2243,10 +2269,11 @@ function tabSVG(line,steps){
   return g+`</svg>`;
 }
 let phraseRate=0.75;
-function playPhrase(owner,card,line,steps,key){
+// Kortet slås upp vid varje ton (data-phrase), så att markeringen överlever att biblioteket ritas om
+function playPhrase(owner,line,steps,key){
   const len=steps.reduce((a,s)=>a+s.len,0);
-  const info={items:steps.map(s=>({chord:s.chord,label:s.chord.name})), key, tuning:state.tuning};
-  const groups=()=>[...card.querySelectorAll("[data-n]")];
+  const info={items:steps.map(s=>({chord:s.chord,label:s.label||s.chord.name,bass:s.bass})), key, tuning:state.tuning};
+  const card=()=>document.querySelector(`#library [data-phrase="${owner}"]`), groups=()=>[...(card()?.querySelectorAll("[data-n]")||[])];
   startPlayer(owner,n=>{
     if(n>0 && !state.loop) return null;
     const bpm=cycleTempo(n)*phraseRate, ev=[]; let t0=0;
@@ -2255,12 +2282,12 @@ function playPhrase(owner,card,line,steps,key){
       t0+=s.len;
       ev.push({t:t0-1, ui:()=>{ if(follow) setFollow({...follow,aim:true}); }});
     });
-    ev.push(...compEvents(steps.map(s=>({v:progVoicings(s.chord)[0],len:s.len,chord:s.chord})),.5));
+    ev.push(...compEvents(steps.map(s=>({v:progVoicings(s.chord,s.bass)[0],len:s.len,chord:s.chord,bass:s.bass})),.5));
     line.forEach((x,i)=>ev.push({t:x.t,
       snd:(w,b)=>pluck(x.m,w,"hp".includes(x.tech||"x")?.2:.3,{dur:x.d*b*.98, bend:x.tech==="b"?2:0, slide:x.tech==="/"&&i?line[i-1].m-x.m:0, vib:x.tech==="~"}),
       ui:()=>{
         groups().forEach((g,j)=>g.classList.toggle("tn-on",j===i));
-        const g=groups()[i], sc=card.querySelector(".tabscroll");
+        const g=groups()[i], sc=card()?.querySelector(".tabscroll");
         if(g && sc.scrollWidth>sc.clientWidth) sc.scrollLeft=x.t*50-sc.clientWidth/2+30;
         document.querySelectorAll(".followneck:not([hidden]) svg").forEach(s=>neckHit(s,x.s,x.tech==="b"?x.f+2:x.f));
       }}));
@@ -2309,10 +2336,11 @@ function phraseCard(id,name,desc,line,steps,key,extra){
   const card=document.createElement("div"); card.className="progrow phrase libitem";
   card.innerHTML=`<div class="progname">${name}</div><p class="pdesc">${desc}</p><div class="tabscroll">${tabSVG(line,steps)}</div><div class="prog"></div>`;
   const act=card.querySelector(".prog"), owner="fras-"+id;
+  card.dataset.phrase=owner;
   const add=(txt,fn,attr)=>{ const b=document.createElement("button"); b.textContent=txt; if(attr) b.dataset.playbtn=attr; b.onclick=fn; act.appendChild(b); return b; };
-  add(player.owner===owner?"■ Stopp":"▶ Spela",()=>playPhrase(owner,card,line,steps,key),owner);
+  add(player.owner===owner?"■ Stopp":"▶ Spela",()=>playPhrase(owner,line,steps,key),owner);
   (extra||[]).forEach(([t,f])=>add(t,f));
-  add("💡 Varför?",()=>openWhy(steps.map(s=>({chord:s.chord,label:s.chord.name})),key));
+  add("💡 Varför?",()=>openWhy(steps.map(s=>({chord:s.chord,label:s.label||s.chord.name,bass:s.bass})),key));
   return card;
 }
 function renderPhrases(){
@@ -2324,7 +2352,7 @@ function renderPhrases(){
   box.appendChild(head);
   const es=state.progBuilder.chords;
   if(es.length>1){
-    const steps=es.slice(0,16).map(x=>({chord:x.chord,len:state.beatsPerChord})), key={root:state.root,mode:state.mode};
+    const steps=es.map(x=>({chord:x.chord,label:entryLabel(x),bass:x.bass??undefined,len:state.beatsPerChord})), key={root:state.root,mode:state.mode};
     const line=placeNotes(makeLine(steps,key,lineSeed),0,neckBox(key,TUNINGS[state.tuning]));
     if(line){
       const c=phraseCard("egen","Över din följd i Bygg","En melodi som landar på en målton vid varje byte och går stegvis däremellan. Använd den som stomme: ta bort toner, ändra rytmen, lägg till bendar.",line,steps,key,[["🎲 Ny fras",()=>{ stopPlayback(); lineSeed++; renderLibrary(); }]]);
@@ -2373,6 +2401,7 @@ function explainChord(ch,key,next){
     else if(deg===0){ f="T"; txt="Hemackordet. Här är det vila; andra ackord hörs i förhållande till det här."; }
     else if(deg===3){ f="S"; txt="Fjärde steget: en bit hemifrån utan att skava. Går lika gärna till femte steget som tillbaka hem."; }
     else if(deg===1){ f="S"; txt="Andra steget: samma uppgift som fjärde steget, och delar två toner med det. Det klassiska ackordet före femte steget."; }
+    else if(deg===4 && third==null){ f="D"; txt=has(5)||has(2)?"Femte steget utan ters. Dragningen hemåt finns, men hålls tillbaka tills sus-tonen faller till tersen.":"Femte steget som kvintackord. Utan ters är det varken dur eller moll, så dragningen hemåt kommer mest från grundtonen."; }
     else if(deg===4){ f="D"; txt="Femte steget med mollters: en mild dominant. Utan ledton drar det bara svagt hemåt."; }
     else if(deg===5){ f="T"; txt=minorKey?"Sjätte steget: delar två toner med hemackordet och känns som en ljusare variant av hemma.":"Sjätte steget: parallellmollen. Delar två toner med hemackordet, samma hem i mörkare ljus."; }
     else if(deg===2){ f="T"; txt=minorKey?"Tredje steget: parallelldurens hemackord. Lyser upp utan att lämna tonarten.":"Tredje steget: delar två toner med hemackordet men är svävande. Ofta en genomgång till sjätte eller fjärde steget."; }
@@ -2699,7 +2728,7 @@ function saveState(){
     bpm:state.bpm, beatsPerChord:state.beatsPerChord, loop:state.loop, neckScale:state.neckScale, neckPos:state.neckPos, neckIv:state.neckIv, comp:state.comp, triSet:state.triSet, pattern:state.pattern,
     bass:state.bass, click:state.click, countIn:state.countIn, ramp:state.ramp, followNeck:state.followNeck,
     chord:state.chord && state.chord.deg!=null ? {deg:state.chord.deg, sfx:state.chord.sfx, bass:state.slashBass==null?null:mod12(state.slashBass-r)} : null,
-    builder:state.progBuilder.chords.map(e=>({semis:mod12(e.chord.root-r), sfx:e.chord.sfx, bass:e.bass==null?null:mod12(e.bass-r), idx:e.idx}))
+    builder:state.progBuilder.chords.map(e=>({semis:mod12(e.chord.root-r), sfx:e.chord.sfx, bass:e.bass==null?null:mod12(e.bass-r), idx:e.idx, tri:e.tri??null}))
   };
   try{ localStorage.setItem(STATE_KEY,JSON.stringify(data)); }catch(err){ /* privat läge, full kvot o.dyl. */ }
 }
@@ -2742,7 +2771,8 @@ function loadState(){
       .filter(e=>e && int(e.semis,0,11) && SFXMAP.has(e.sfx))
       .map(e=>({chord:chordFromRootSfx(mod12(state.root+e.semis),e.sfx),
                 bass:int(e.bass,0,11)?mod12(state.root+e.bass):null,
-                idx:int(e.idx,0,999)?e.idx:0}));
+                idx:int(e.idx,0,999)?e.idx:0,
+                tri:int(e.tri,0,99)?e.tri:null}));
   }
 }
 let saveTimer=null;
@@ -2819,10 +2849,10 @@ window.addEventListener("pagehide",saveState);
   // mellanslag spelar/stoppar på dator (utom när fokus står på något som själv använder mellanslag)
   document.addEventListener("keydown",e=>{
     if(e.key!==" " || e.target.closest("button,input,select,summary,a,dialog")) return;
+    const act=player.owner?stopPlayback:state.tab==="bygg" && !el("bPlay").disabled?()=>el("bPlay").click():state.tab==="grepp"?playScale:null;
+    if(!act) return;            // inget att spela: låt mellanslag scrolla som vanligt
     e.preventDefault();
-    if(player.owner) stopPlayback();
-    else if(state.tab==="bygg" && !el("bPlay").disabled) el("bPlay").click();
-    else if(state.tab==="grepp") playScale();
+    if(!e.repeat) act();
   });
 
   el("bPlay").onclick=()=>togglePlayback("builder",builderVoicings(),
@@ -2838,7 +2868,7 @@ window.addEventListener("pagehide",saveState);
   el("bBor").onclick=()=>applySpice(spiceBor);
   el("bUndo").onclick=()=>{
     if(!state.builderUndo.length) return;
-    if(player.owner==="builder") stopPlayback();   // samma regel som builderEdit – annars spelas den gamla följden
+    if(player.owner==="builder" || player.owner==="fras-egen") stopPlayback();   // samma regel som builderEdit – annars spelas den gamla följden
     if(!player.owner) setFollow(null);
     state.progBuilder.chords=state.builderUndo.pop();
     flashTray("");

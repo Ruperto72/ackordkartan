@@ -50,23 +50,23 @@ Allt UI-tillstånd hålls i det globala `state`-objektet (comp, triSet, pattern,
 ### Uppspelning och komp
 
 - `startPlayer(owner, cycleFn)` är den enda spelaren. `cycleFn(n)` ger varv n som `{beat, len, ev:[{t, snd?, ui?}]}` (slag) eller `null`. Ljud schemaläggs 0,25 s i förväg, `ui` körs med `setTimeout`; ändringar slår igenom nästa varv. `togglePlayback()` (följder), `playPhrase()` och `playScale()` bygger på den.
-- `PATTERNS` är kompmönstren (format i kommentaren ovanför). `compEvents(steps)` låter mönstret löpa vidare över ackordbytena och lägger till bas/klick; `withCountIn()` sköter inräkning och "Öka tempot". Väljs i `#compSheet` (knappen Komp i `.playset`).
+- `PATTERNS` är kompmönstren (format i kommentaren ovanför). `compEvents(steps)` låter mönstret löpa vidare över ackordbytena och lägger till bas/klick; `withCountIn()` sköter inräkning och "Öka tempot". Vid 1 slag per ackord spelar baktaktsmönster (`off`) på åttondelen efter slaget. Väljs i `#compSheet` (knappen Komp i `.playset`).
 - `pluck(midi,when,vol,{dur,bend,slide,vib})`: tonhöjden rättas med `playbackRate`, eftersom slingan bara kan vara ett helt antal sampel.
 
 ### Treklanger och stämföring
 
 - `triadShapes(chord,set)`: slutna treklanger på strängarna `set..set+2`, eget sökspår eftersom `findVoicings()` kräver fyra strängar.
-- `state.comp` (`"grepp"`/`"tri"`) + `state.triSet` styr vad följder kompas med via `compList()`. I treklangsläge väljs väg med `gatherIdx()` automatiskt (`builderIdx()`, `voicingRow()`); eget val ligger i `e.tri` respektive `progVoicingIdx`. `setComp()` nollställer. `leadText()` skriver ut vad varje sträng gör vid bytet.
+- `state.comp` (`"grepp"`/`"tri"`) + `state.triSet` styr vad följder kompas med via `compList()`. I treklangsläge väljs väg med `gatherIdx()` automatiskt (`builderIdx()`, `voicingRow()`); eget val ligger i `e.tri` respektive `progVoicingIdx`. `setComp()` nollställer. Slash-ackord får bara omvändningar med rätt baston, annars hela grepp. `leadText()` skriver ut vad varje sträng gör vid bytet.
 
 ### Teori och fraser
 
 - `explainChord(chord,key,next)` → `{f: T/S/D/X, txt, solo}` och `explainMove(a,b)` räknar fram texterna ur tonerna; ingen text är knuten till en viss följd. Används i `#whySheet` (`openWhy()`), Grepp (`renderWhyChord()`) och tabellen i Ackord (`renderKeyTheory()`).
-- `PHRASES` är egna övningsfraser i halvtoner från grundtonen – **inga transkriptioner av befintliga låtar**. `phraseKey()` väljer parallelltonart, `placeNotes()` lägger dem på halsen (Viterbi), `tabSVG()` ritar.
+- `PHRASES` är egna övningsfraser i halvtoner från grundtonen – **inga transkriptioner av befintliga låtar**. `phraseKey()` väljer parallelltonart, `placeNotes()` lägger dem på halsen (Viterbi), `tabSVG()` ritar. `playPhrase()` slår upp kortet via `data-phrase` vid varje ton, så att markeringen överlever omritning.
 - `makeLine(steps,key,seed)` skapar en melodi över byggarens följd: målton på varje byte, stegvis däremellan.
 
 ### Responsiv layout
 
-Mobil först (360 px får aldrig scrolla i sidled). Från 1000 px: tonartsrad bredvid flikarna, skalsteg i kolumner (`.deggroup`, `display:contents` på mobil), `.greppcols`, Bygg i två kolumner, `#library` i två (`.libitem`, `.wide` = full bredd). Bottenarken blir centrerade dialoger från 700 px. Mellanslag spelar/stoppar.
+Reglage som ritas om medan de används ska gå via `keepFocus()` eller uppdateras på plats (`renderNeckCtl()`), annars tappar tangentbordet fokus. Mobil först (360 px får aldrig scrolla i sidled). Från 1000 px: tonartsrad bredvid flikarna, skalsteg i kolumner (`.deggroup`, `display:contents` på mobil), `.greppcols`, Bygg i två kolumner, `#library` i två (`.libitem`, `.wide` = full bredd). Bottenarken blir centrerade dialoger från 700 px. Mellanslag spelar/stoppar.
 
 ### Bygg och Följder
 
