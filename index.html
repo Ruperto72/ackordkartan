@@ -136,6 +136,8 @@ select{
 /* Halsen som följer uppspelningen (byggbrickan + Följder) */
 .followneck[hidden]{display:none}
 .followneck .fhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;margin-bottom:4px}
+/* egen rad på smal skärm, annars hoppar höjden när ackordnamnens längd växlar under uppspelning */
+@media (max-width:640px){.followneck .fnow{flex:1 0 100%}}
 .followneck .fnow{font-family:"Instrument Serif",Georgia,serif;font-size:20px;line-height:1.2;white-space:nowrap}
 .followneck .fnext{font-family:"Instrument Sans",sans-serif;font-size:12.5px;color:var(--ink-soft);margin-left:8px}
 .tray .followneck{border-bottom:1px solid var(--line);margin-bottom:8px;padding-bottom:6px}
@@ -567,11 +569,12 @@ const MODES={
   "Harmonisk moll":[0,2,3,5,7,8,11]
 };
 
-/* Pentatoniken är ett tonurval på halsen, inte en skala i MODES: ackordbygget och stavningen förutsätter sju toner. */
+/* Pentatonik och blues är tonurval på halsen, inte skalor i MODES: ackordbygget och stavningen förutsätter sju toner. */
 const NECK_SCALES={
   hela:{lbl:"Hela skalan"},
   moll:{lbl:"Mollpenta",full:"mollpentatonik",iv:[0,3,5,7,10]},
-  dur:{lbl:"Durpenta",full:"durpentatonik",iv:[0,2,4,7,9]}
+  dur:{lbl:"Durpenta",full:"durpentatonik",iv:[0,2,4,7,9]},
+  blues:{lbl:"Blues",full:"bluesskala",iv:[0,3,5,6,7,10]}   // mollpentatonik + ♭5
 };
 
 const QUALITIES=[
@@ -1042,7 +1045,7 @@ function neckInto(svg,ch,key,tuningName){
         g+=`<circle cx="${x}" cy="${y}" r="6.4" fill="${isRoot?'var(--brass)':'var(--ink)'}" ${open?'stroke="var(--brass)" stroke-width="1.6"':''}/>`;
         g+=`<text x="${x}" y="${y+3}" text-anchor="middle" font-size="7.5" fill="var(--paper)" font-family="Instrument Sans,sans-serif">${chordPcName(ch,pc)}</text>`;
       }else if(penta){
-        // få toner, så de ryms med namn: ihåliga ringar = pentatonik utanför ackordet
+        // få toner, så de ryms med namn: ihåliga ringar = pentatonik/blues utanför ackordet
         g+=`<circle cx="${x}" cy="${y}" r="6.2" fill="var(--panel)" stroke="var(--nickel)" stroke-width="1.2"/>`;
         g+=`<text x="${x}" y="${y+2.8}" text-anchor="middle" font-size="7.5" fill="var(--ink)" font-family="Instrument Sans,sans-serif">${nk(pc,key)}</text>`;
       }else{
